@@ -117,7 +117,7 @@ let directoryOpen=false, person='', source='';
 let bookmarks=new Set();try{bookmarks=new Set(JSON.parse(localStorage.getItem('rama-favorites')||'[]'));if(localStorage.getItem('rama-theme')==='light')document.body.classList.add('light')}catch(e){}
 const archive=createShellingPanel(db.items,vidMap,()=>{limit=24;render(true)});
 function archiveActive(){return category==='shelling' && mode==='items' && !savedOnly && !directoryOpen}
-let category='',section='',mode='items',savedOnly=false,limit=24,last=[],searchTimer; const openedSections=new Set(['war']);function readLocation(){
+let category='',section='',mode='items',savedOnly=false,limit=24,last=[],searchTimer; function readLocation(){
 const params=new URLSearchParams(location.hash.slice(1));
 expandedVideos.clear();
 directoryOpen=params.get('directory')==='people';
@@ -129,12 +129,12 @@ $('search').value=params.get('q')||'';category=catMap.has(params.get('cat'))?par
 archive.activate(archiveActive());archive.read(params);
 }
 readLocation();
-function focusPersonView(){
+function focusRoutedView(){
   if ($('topicDrawer').open) closeTopics();
   if(directoryOpen)$('peopleTitle').focus();
-  else if(person || source){jumpResults();$('heading').focus({preventScroll:true})}
+  else if(person || source || category || section){jumpResults();$('heading').focus({preventScroll:true})}
 }
-window.addEventListener('hashchange',()=>{readLocation();categories();render();focusPersonView()});
+window.addEventListener('hashchange',()=>{readLocation();categories();render();focusRoutedView()});
 function yt(id,t){return 'https://www.youtube.com/watch?v='+encodeURIComponent(id)+(t!=null?'&t='+Number(t)+'s':'')}
 function timestamp(t){if(t==null)return '';const n=Number(t);return [Math.floor(n/3600),Math.floor(n%3600/60),n%60].map(x=>String(x).padStart(2,'0')).join(':')}
 function linkURL(s){try{const u=new URL(s);return ['https:','http:'].includes(u.protocol)?u.href:''}catch{return ''}}
@@ -161,9 +161,98 @@ function inSection(i,id){return i.cats?.some(c=>catMap.get(c)?.section===id)}
 const sectionCounts=new Map(db.sections.map(s=>[s.id,index.filter(i=>inSection(i,s.id)).length]));
 const videoCounts=new Map(db.categories.map(c=>[c.id,videoIndex.filter(i=>i.cats.includes(c.id)).length]));
 const videoSectionCounts=new Map(db.sections.map(s=>[s.id,videoIndex.filter(i=>inSection(i,s.id)).length]));
-function categories(){for(const d of $('categories').querySelectorAll('details')){if(d.open)openedSections.add(d.dataset.section);else openedSections.delete(d.dataset.section)}const active=db.categories.filter(c=>c.active!==false&&counts.get(c.id));const cc=videoResults()?videoCounts:counts,sc=videoResults()?videoSectionCounts:sectionCounts;$('categories').innerHTML=db.sections.map(s=>{const cs=active.filter(c=>c.section===s.id);return cs.length?`<details data-section="${safe(s.id)}" ${openedSections.has(s.id)||section===s.id||cs.some(c=>c.id===category)?'open':''}><summary>${safe(s.name)} <small>${sc.get(s.id)}</small></summary><button class="cat sectionlink ${section===s.id?'active':''}" data-section-select="${safe(s.id)}"><span>Все материалы раздела</span><small>${sc.get(s.id)}</small></button>${cs.map(c=>`<button class="cat ${c.parent?'child':''} ${category===c.id?'active':''}" data-cat="${safe(c.id)}"><span>${safe(c.name)}</span><small>${cc.get(c.id)}</small></button>`).join('')}</details>`:''}).join('');}
+// The same scroll container lives in the rail and in the modal drawer.
+const panel = $('categoryPanel');
+let storedNav = {};
+try { storedNav = JSON.parse(sessionStorage.getItem('rama-navigation')) || {} } catch {}
+const initialPanelTop = Number(storedNav.top) || 0;
+let panelTop = initialPanelTop;
+const openBranches = new Set(Array.isArray(storedNav.open) ? storedNav.open : ['section:war']);
+function saveNavigation() {
+  try { sessionStorage.setItem('rama-navigation', JSON.stringify({top:panelTop, open:[...openBranches]})) } catch {}
+}
+panel.addEventListener('scroll', () => {
+  if (panel.clientHeight) panelTop = panel.scrollTop;
+}, {passive:true});
+window.addEventListener('pagehide', () => {
+  if (panel.clientHeight) panelTop = panel.scrollTop;
+  rememberBranches();
+  saveNavigation();
+});
+function rememberBranches() {
+  for (const branch of panel.querySelectorAll('details')) {
+    if (branch.open) openBranches.add(branch.dataset.branch);
+    else openBranches.delete(branch.dataset.branch);
+  }
+}
+panel.addEventListener('toggle', rememberBranches, true);
+function revealTopic(restore=false) {
+  if (!panel.clientHeight) return;
+  if (restore) panel.scrollTop = panelTop;
+  const active = panel.querySelector('[aria-current="page"]');
+  if (active) {
+    const box = panel.getBoundingClientRect(), row = active.getBoundingClientRect();
+    if (row.top < box.top) panel.scrollTop += row.top - box.top - 8;
+    else if (row.bottom > box.bottom) panel.scrollTop += row.bottom - box.bottom + 8;
+  }
+  panelTop = panel.scrollTop;
+}
+const availableTopics = db.categories.filter(c=>c.active!==false && counts.get(c.id));
+function topicButton(row, isSection=false) {
+  const attr = isSection ? 'data-section-select' : 'data-cat';
+  const label = isSection ? 'Все материалы раздела' : row.name;
+  return `<button class="cat ${isSection?'sectionlink':row.parent?'child':''}" ${attr}="${safe(row.id)}"><span>${safe(label)}</span><small></small></button>`;
+}
+function branch(row, isSection=false) {
+  const children = availableTopics.filter(c => isSection ? c.section===row.id && !c.parent : c.parent===row.id);
+  if (!children.length) return isSection ? '' : topicButton(row);
+  const key = (isSection?'section:':'cat:') + row.id;
+  return `<details data-branch="${safe(key)}" ${openBranches.has(key)?'open':''}><summary>${safe(row.name)} <small></small></summary>${topicButton(row,isSection)}${children.map(child=>branch(child)).join('')}</details>`;
+}
+let menuVideoCounts;
+function categories() {
+  if (!$('categories').childElementCount) $('categories').innerHTML = db.sections.map(row=>branch(row,true)).join('');
+  const videos = videoResults();
+  if (menuVideoCounts !== videos) {
+    menuVideoCounts = videos;
+    for (const button of panel.querySelectorAll('.cat')) {
+      const cat = button.dataset.cat;
+      const value = cat ? (videos?videoCounts:counts).get(cat) : (videos?videoSectionCounts:sectionCounts).get(button.dataset.sectionSelect);
+      button.querySelector('small').textContent = value;
+      if (button.previousElementSibling?.matches('summary')) button.previousElementSibling.querySelector('small').textContent = value;
+    }
+  }
+  const chain = [];
+  for (let row=catMap.get(category); row; row=catMap.get(row.parent)) chain.unshift({cat:row.id,name:row.name});
+  const group = db.sections.find(s=>s.id===(catMap.get(category)?.section || section));
+  if (group) chain.unshift({section:group.id,name:group.name});
+  const path = $('topicPath');
+  path.hidden = !chain.length;
+  path.innerHTML = chain.map((row,i)=> i===chain.length-1
+    ? `<span aria-current="page">${safe(row.name)}</span>`
+    : `<a href="#${row.cat?'cat='+row.cat:'section='+row.section}">${safe(row.name)}</a>`).join('<span aria-hidden="true">›</span>');
+  $('topicLabel').textContent = chain.length ? 'Темы · '+chain.at(-1).name : 'Темы';
+  for (const el of panel.querySelectorAll('.cat.active, .current-branch')) {
+    el.classList.remove('active','current-branch'); el.removeAttribute('aria-current');
+  }
+  const selected = category ? panel.querySelector(`[data-cat="${CSS.escape(category)}"]`) :
+    section ? panel.querySelector(`[data-section-select="${CSS.escape(section)}"]`) : null;
+  if (selected) {
+    selected.classList.add('active');
+    selected.setAttribute('aria-current','page');
+    for (let d=selected.closest('details'); d; d=d.parentElement.closest('details')) {
+      d.open=true; d.classList.add('current-branch');
+    }
+  }
+  revealTopic();
+}
 function clearFilters(){archive.activate(false);directoryOpen=false;person='';source='';clearTimeout(searchTimer);$('search').value='';$('kind').value='all';$('scope').value='topic';savedOnly=false;limit=24}
-function jumpResults(){if($('topicDrawer').open)closeTopics(); $('heading').scrollIntoView({block:'start',behavior:'instant'})}
+function jumpResults() {
+  if ($('topicDrawer').open) closeTopics();
+  const target = $('topicPath').hidden ? $('heading') : $('topicPath');
+  const offset = document.querySelector('header').offsetHeight + $('topicStrip').offsetHeight + 8;
+  window.scrollBy({top:target.getBoundingClientRect().top - offset, behavior:'instant'});
+}
 function clearForTopic(){
   const kind=$('kind').value;
   clearFilters(); $('kind').value=kind;
@@ -479,36 +568,60 @@ $('quick').onclick = e => {
   if (params.has('cat')) setCategory(params.get('cat')); else setSection(params.get('section'));
 };
 $('search').oninput=()=>{limit=24;clearTimeout(searchTimer);searchTimer=setTimeout(render,130)};$('search').onkeydown=e=>{if(e.key==='Enter'){render();jumpResults()}};$('clear').onclick=()=>{$('search').value='';limit=24;render();$('search').focus()};$('kind').onchange=()=>{expandedVideos.clear();limit=24;categories();render(true)};
-$('sort').onchange=$('scope').onchange=()=>{limit=24;render()};$('more').onclick=()=>{limit+=24;paintResults(true)};$('home').onclick=$('reset').onclick=reset;$('clearFilters').onclick=clearInPlace;$('saved').onclick=()=>{const was=savedOnly;clearFilters();category='';section='';mode='items';$('sort').value='relevance';savedOnly=!was;categories();render(true);jumpResults()};$('fragments').onclick=()=>{mode='items';savedOnly=false;$('kind').value='all';limit=24;categories();render(true)};$('videos').onclick=()=>{expandedVideos.clear();mode='videos';savedOnly=false;$('kind').value='all';limit=24;categories();render(true)};$('theme').onclick=()=>{document.body.classList.toggle('light');try{localStorage.setItem('rama-theme',document.body.classList.contains('light')?'light':'dark')}catch{}};const mq=matchMedia('(max-width:850px), (max-height:500px) and (pointer:coarse)');
+$('sort').onchange=$('scope').onchange=()=>{limit=24;render()};$('more').onclick=()=>{limit+=24;paintResults(true)};$('home').onclick=$('reset').onclick=reset;$('clearFilters').onclick=clearInPlace;$('saved').onclick=()=>{const was=savedOnly;clearFilters();category='';section='';mode='items';$('sort').value='relevance';savedOnly=!was;categories();render(true);jumpResults()};$('fragments').onclick=()=>{mode='items';savedOnly=false;$('kind').value='all';limit=24;categories();render(true)};$('videos').onclick=()=>{expandedVideos.clear();mode='videos';savedOnly=false;$('kind').value='all';limit=24;categories();render(true)};$('theme').onclick=()=>{document.body.classList.toggle('light');try{localStorage.setItem('rama-theme',document.body.classList.contains('light')?'light':'dark')}catch{}};const mq=matchMedia('(max-width:1023px), (max-height:500px) and (pointer:coarse)');
 let topicOpener;
+new ResizeObserver(() => revealTopic()).observe(panel);
+function drawerExpanded(value) {
+  for (const id of ['currentTopic','mobileCategories','allTopics']) $(id).setAttribute('aria-expanded',String(value));
+}
 function closeTopics() {
   if ($('topicDrawer').open) {
+    panelTop = panel.scrollTop;
     $('topicDrawer').close();
-    $('mobileCategories').setAttribute('aria-expanded','false');
+    restoreTopics();
   }
 }
 function restoreTopics() {
-  if ($('topicDrawer').open) return;
-  $('topicRail').insertBefore($('categoryPanel'),$('topicDrawer'));
-  $('categoryPanel').hidden=mq.matches;
-  $('mobileCategories').setAttribute('aria-expanded','false');
+  if ($('topicDrawer').open || panel.parentElement === $('topicRail')) return;
+  $('topicRail').insertBefore(panel,$('topicDrawer'));
+  panel.hidden=mq.matches;
+  drawerExpanded(false);
   topicOpener?.focus({preventScroll:true});
+  revealTopic(true);
 }
 function openTopics(button) {
   if (directoryOpen) reset();
   if (!mq.matches) {
     $('topicRail').scrollIntoView({block:'start'});
-    $('peopleNav').focus({preventScroll:true});
+    revealTopic();
+    (panel.querySelector('.active') || $('peopleNav')).focus({preventScroll:true});
     return;
   }
   topicOpener=button;
-  $('topicDrawer').append($('categoryPanel'));
-  $('categoryPanel').hidden=false;
+  $('topicDrawer').append(panel);
+  panel.hidden=false;
   $('topicDrawer').showModal();
-  $('mobileCategories').setAttribute('aria-expanded','true');
-  $('drawerClose').focus();
+  drawerExpanded(true);
+  $('drawerClose').focus({preventScroll:true});
+  for (const d of panel.querySelectorAll('.current-branch')) d.open=true;
+  revealTopic(true);
 }
 $('topicDrawer').addEventListener('close',restoreTopics);
+$('topicDrawer').addEventListener('cancel',e=>{e.preventDefault();closeTopics()});
+$('topicDrawer').addEventListener('click',e=>{
+  if(e.target!==$('topicDrawer')) return;
+  const r=e.currentTarget.getBoundingClientRect();
+  if(e.clientX<r.left || e.clientX>r.right || e.clientY<r.top || e.clientY>r.bottom) closeTopics();
+});
+$('topicPath').onclick=e=>{
+  const link=e.target.closest('a');
+  if (!link || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
+  e.preventDefault();
+  const params=new URLSearchParams(link.hash.slice(1));
+  if (params.has('cat')) setCategory(params.get('cat'));
+  else setSection(params.get('section'));
+};
+$('currentTopic').onclick=e=>openTopics(e.currentTarget);
 $('drawerClose').onclick=closeTopics;
 $('drawerReset').onclick=()=>{reset();jumpResults()};
 $('mobileCategories').onclick=e=>openTopics(e.currentTarget);
@@ -516,6 +629,7 @@ $('allTopics').onclick=e=>openTopics(e.currentTarget);
 function responsive() {
   closeTopics();
   $('categoryPanel').hidden=mq.matches;
+  revealTopic(true);
 }
 mq.addEventListener('change',responsive);
 responsive();
@@ -539,4 +653,4 @@ new ResizeObserver(([entry])=>{
 new ResizeObserver(([entry])=>{
   document.documentElement.style.setProperty('--bottom-height',entry.target.offsetHeight+'px');
 }).observe(document.querySelector('.bottom-bar'));
-stats();categories();render();$('workspace').classList.add('ready');focusPersonView();
+stats();categories();panelTop=initialPanelTop;revealTopic(true);render();$('workspace').classList.add('ready');focusRoutedView();
