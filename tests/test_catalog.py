@@ -701,6 +701,52 @@ class Catalog(unittest.TestCase):
         p.reload()
         self.assertEqual(p.locator("#search").input_value(), "дхарма")
 
+    def test_compact_video_row_alignment(self):
+        p = self.page
+        p.goto(self.url+"#mode=videos&sort=new")
+        p.locator("button[data-layout=grid]").click()
+        cards = p.locator(".video-record")
+        # Exercise a five-line title while allowing the other rows to size independently.
+        cards.first.locator("h3 a").evaluate("a=>a.textContent+=' '+a.textContent")
+        def geometry():
+            return cards.evaluate_all("""cs => cs.slice(0,8).map(c=>{
+              const rect=c.getBoundingClientRect();
+              return {y:rect.y,h:rect.height,tracks:[...c.children].map(e=>e.getBoundingClientRect().top-rect.top)};
+            })""")
+        for width in (360,390,430,768,1024,1280,1440,1920):
+            with self.subTest(width=width):
+                p.set_viewport_size({"width":width,"height":900})
+                if width in (768,1440):
+                    p.locator("#theme").click()
+                p.evaluate("new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))")
+                first,*others=geometry()
+                neighbors=[c for c in others if c["y"]==first["y"]]
+                if width >= 1280:
+                    self.assertTrue(neighbors)
+                if width <= 430:
+                    self.assertFalse(neighbors)
+                if neighbors:
+                    for c in neighbors:
+                        self.assertAlmostEqual(first["h"],c["h"],delta=1)
+                        for a,b in zip(first["tracks"],c["tracks"]):
+                            self.assertAlmostEqual(a,b,delta=1)
+                else:
+                    self.assertFalse(cards.first.evaluate("c=>c.style.gridTemplateRows"))
+                button=cards.first.locator(".bookmark")
+                box=button.bounding_box()
+                button.click()
+                self.assertAlmostEqual(box["width"],button.bounding_box()["width"],delta=.1)
+                self.assertEqual(box["height"],button.bounding_box()["height"])
+                self.assertGreaterEqual(box["height"],44)
+                self.assertEqual(p.evaluate("document.documentElement.scrollWidth"),width)
+                cards.first.locator("summary").click()
+                expect(cards.first.locator(".record-content")).to_be_visible()
+                if neighbors:
+                    self.assertAlmostEqual(geometry()[1]["h"],neighbors[0]["h"],delta=1)
+                cards.first.locator(".collapse-record").click()
+                expect(cards.first.locator(".record-content")).to_have_count(0)
+                self.assertAlmostEqual(geometry()[0]["h"],first["h"],delta=1)
+
     def test_collapse_chapters_at_card_end(self):
         p = self.page
         p.goto(self.url+"#mode=videos&sort=new")
