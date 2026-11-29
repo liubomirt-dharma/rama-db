@@ -330,6 +330,7 @@ function recordContent(id) {
     ${words.size ? '<h4>Ключевые слова</h4><div class="tags">'+[...words].map(k=>`<button data-query="${safe(k)}">${hl(k)}</button>`).join('')+'</div>' : ''}
     ${items.length ? '<h4>Материалы выпуска</h4>'+items.map(i=>`<div class="chapter"><button data-open="${safe(i.id)}">${i.seconds==null?'Смотреть':timestamp(i.seconds)}</button><span>${hl(i.title)}</span></div>`).join('') : ''}
     ${links.length ? '<h4>Дополнительные источники</h4>'+links.map(r=>`<p><a target="_blank" rel="noopener noreferrer" href="${safe(linkURL(r.url))}">${safe(r.text||r.url)} ↗</a></p>`).join('') : ''}
+    <button type="button" class="collapse-record"><span aria-hidden="true">⌃</span> Свернуть список</button>
   </div>`;
 }
 function card(i, nested=false) {
@@ -432,6 +433,24 @@ $('groupBy').onchange = e => {
   remember('rama-group', groupEnabled ? '1' : '0');
   paintResults();
 };
+$('results').addEventListener('click', event => {
+  const button = event.target.closest('.collapse-record');
+  if (!button) return;
+  const details = button.closest('.record-info');
+  const card = details.closest('.video-record');
+  details.open = false;
+  details.querySelector('summary').focus({preventScroll:true});
+
+  const top = card.getBoundingClientRect().top;
+  const headerBottom = document.querySelector('header').getBoundingClientRect().bottom;
+  const visibleTop = Math.max(headerBottom, $('topicStrip').getBoundingClientRect().bottom);
+  const bottomBar = document.querySelector('.bottom-bar').getBoundingClientRect();
+  const visibleBottom = bottomBar.height ? bottomBar.top : window.innerHeight;
+  if (top < visibleTop || top >= visibleBottom) {
+    window.scrollBy({top:top - visibleTop - 8,
+      behavior:matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth'});
+  }
+});
 $('results').addEventListener('toggle', e => {
   const details = e.target;
   if (details.matches('.record-info') && details.isConnected) {
