@@ -701,6 +701,56 @@ class Catalog(unittest.TestCase):
         p.reload()
         self.assertEqual(p.locator("#search").input_value(), "дхарма")
 
+    def test_collapse_chapters_at_card_end(self):
+        p = self.page
+        p.goto(self.url+"#mode=videos&sort=new")
+        p.emulate_media(reduced_motion="reduce")
+        ids = p.locator(".record-info").evaluate_all("ds=>ds.map(d=>d.dataset.record)")
+        videos = {v["id"]:v for v in self.db["videos"]}
+        counts = {key:sum(i["video"]==key for i in self.items) for key in ids}
+        long_id = max((key for key in ids if videos[key]["references"]),key=counts.get)
+        short_id = min((key for key in ids if not videos[key]["references"]),key=counts.get)
+        for width,height,layout in [(390,844,"list"),(768,1024,"text"),(1440,900,"grid")]:
+            p.set_viewport_size({"width":width,"height":height})
+            p.locator(f'button[data-layout="{layout}"]').click()
+            if width==768:
+                p.locator("#theme").click()
+            record = p.locator(f'.record-info[data-record="{long_id}"]')
+            other = p.locator(f'.record-info[data-record="{short_id}"]')
+            card = record.locator("..")
+            other.locator("summary").click()
+            neighbor = card.locator("xpath=following-sibling::article[1]")
+            size = neighbor.bounding_box()["height"]
+            record.locator("summary").click()
+            button = record.get_by_role("button",name="Свернуть список")
+            expect(button).to_be_visible()
+            self.assertTrue(button.evaluate("b=>b===b.parentElement.lastElementChild"))
+            self.assertGreaterEqual(button.bounding_box()["height"],44)
+            if width < 1024:
+                self.assertAlmostEqual(button.bounding_box()["width"],record.locator(".record-content").bounding_box()["width"],delta=1)
+            else:
+                self.assertAlmostEqual(neighbor.bounding_box()["height"],size,delta=1)
+            button.scroll_into_view_if_needed()
+            rail = p.locator("#categoryPanel").evaluate("p=>p.scrollTop")
+            button.click()
+            expect(record.locator(".record-content")).to_have_count(0)
+            expect(record.locator("summary")).to_be_focused()
+            expect(other.locator(".record-content")).to_be_visible()
+            self.assertGreaterEqual(card.bounding_box()["y"],p.locator("header").bounding_box()["height"]-1)
+            self.assertLess(card.bounding_box()["y"],height)
+            self.assertEqual(rail,p.locator("#categoryPanel").evaluate("p=>p.scrollTop"))
+            other.locator(".collapse-record").click()
+            expect(other.locator(".record-content")).to_have_count(0)
+            self.assertIn("sort=new",p.url)
+
+            # A visible card start must stay in place on collapse.
+            other.locator("summary").click()
+            other.locator("..").evaluate("c=>window.scrollBy(0,c.getBoundingClientRect().top-180)")
+            before = p.evaluate("scrollY")
+            other.locator(".collapse-record").evaluate("b=>b.click()")
+            expect(other.locator(".record-content")).to_have_count(0)
+            self.assertEqual(before,p.evaluate("scrollY"))
+
     def test_lazy_video_disclosures(self):
         p = self.page
         p.locator("#allVideos").click()
