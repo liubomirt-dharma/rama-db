@@ -303,7 +303,7 @@ function keywordButton(item,k) {
 const favoriteLabel = saved => saved ? 'Убрать из избранного' : 'Добавить в избранное';
 function favoriteButton(id) {
   const saved = bookmarks.has(id);
-  return `<button type="button" class="bookmark" aria-pressed="${saved}" data-bookmark="${safe(id)}">${favoriteLabel(saved)}</button>`;
+  return `<button type="button" class="bookmark" aria-pressed="${saved}" data-bookmark="${safe(id)}"><span>${favoriteLabel(saved)}</span><span class="bookmark-sizer" aria-hidden="true" data-add="${favoriteLabel(false)}" data-remove="${favoriteLabel(true)}"></span></button>`;
 }
 function videoCard(item) {
   const id = safe(item.id), video = item.v;
@@ -394,6 +394,39 @@ function groupCard(items) {
     <div class="group-source">${youtubeLink(video.id)}</div>
     <div class="group-items">${items.map(i => card(i,true)).join('')}</div></details>`;
 }
+// Share only compact tracks. Expanded descriptions and chapters keep their natural height.
+const trackSelectors = ['h3', '.meta', '.actions'];
+let gridVideos = [];
+const videoTrackObserver = new ResizeObserver(alignVideoRows);
+function alignVideoRows() {
+  const rows = new Map();
+  for (const card of gridVideos) {
+    const top = card.offsetTop;
+    if (!rows.has(top)) rows.set(top, []);
+    rows.get(top).push(card);
+  }
+  const updates = [];
+  for (const row of rows.values()) {
+    let template = '';
+    if (row.length > 1) {
+      const [title, meta, actions] = trackSelectors.map(selector =>
+        Math.max(...row.map(card => card.querySelector(selector).getBoundingClientRect().height)));
+      template = `${title}px auto ${meta}px ${actions}px auto`;
+    }
+    updates.push([row, template]);
+  }
+  for (const [row, tracks] of updates) {
+    for (const card of row) card.style.gridTemplateRows = tracks;
+  }
+}
+function observeVideoRows(results) {
+  videoTrackObserver.disconnect();
+  gridVideos = results.dataset.layout === 'grid' ? [...results.querySelectorAll(':scope > .video-record')] : [];
+  for (const card of gridVideos) {
+    for (const selector of trackSelectors) videoTrackObserver.observe(card.querySelector(selector));
+  }
+  alignVideoRows();
+}
 function paintResults(append=false) {
   const results = $('results');
   const grouping = videoResults() ? 'none' : archive.enabled ? archive.group : groupEnabled && mode==='items' ? 'video' : 'none';
@@ -420,6 +453,7 @@ function paintResults(append=false) {
   else results.innerHTML = html ||
     `<div class="empty"><strong>${savedOnly ? 'В избранном пока нет подходящих материалов.' : 'По выбранным условиям ничего не найдено.'}</strong><p>Измените запрос или снимите ограничения.</p><button class="subtle" data-clear-filters>Снять ограничения</button></div>`;
   $('more').hidden = rows.length <= visible;
+  observeVideoRows(results);
 }
 $('layouts').onclick = e => {
   const button = e.target.closest('button[data-layout]');
@@ -596,7 +630,7 @@ function refreshFavorites() {
       const saved = bookmarks.has(button.dataset.bookmark);
       if (button.getAttribute('aria-pressed') === String(saved)) continue;
       button.setAttribute('aria-pressed',String(saved));
-      button.textContent = favoriteLabel(saved);
+      button.firstElementChild.textContent = favoriteLabel(saved);
     }
     $('savedCount').textContent = bookmarks.size ? '('+bookmarks.size+')' : '';
   }
