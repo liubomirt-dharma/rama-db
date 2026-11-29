@@ -162,3 +162,26 @@ body:has(#topicDrawer[open]) {overflow:hidden}
 
 .share-links{display:flex;gap:.5rem;flex-wrap:wrap}.share-links :is(button,a){min-height:44px;color:var(--gold);display:inline-flex;align-items:center;padding:.4rem .6rem;background:var(--surface2);border-radius:.5rem}
 footer nav {flex-wrap:wrap;max-width:100%;overflow-wrap:anywhere}
+
+/* The document scrolls the results; the topic tree has one scrollport. */
+#topicStrip {display:none}
+#topicRail {position:sticky;top:calc(var(--header-height) + 8px);align-self:start;display:flex;flex-direction:column;max-height:calc(100dvh - var(--header-height) - 16px);min-height:0}
+#categoryPanel {min-height:0;overflow-y:auto;overscroll-behavior-y:contain;overflow-anchor:none}
+#topicDrawer[open] {display:flex;flex-direction:column;overflow:hidden}
+#topicDrawer #categoryPanel {flex:1}
+#categories .current-branch > summary {color:var(--gold)}
+#categories details details {margin-inline-start:8px}
+#categories summary {min-height:44px;align-items:center}
+#topicPath {display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 8px;font-size:14px;color:var(--muted);margin-bottom:8px;overflow-wrap:anywhere}
+#topicPath a {color:var(--gold);text-decoration:underline}
+#topicPath[hidden] {display:none}
+.workspace {min-height:calc(100dvh - var(--header-height))}
+@media (max-width:1023px), (max-height:500px) and (pointer:coarse) {
+  .workspace {grid-template-columns:minmax(0,1fr);gap:0}
+  #topicRail {position:static;border:0;padding:0}
+  #topicRail .sidehead {display:none}
+  #topicStrip {display:block;position:sticky;top:var(--header-height);z-index:4;background:var(--bg);border-bottom:1px solid var(--line);padding-inline:max(12px,env(safe-area-inset-left))}
+  #currentTopic {display:flex;align-items:center;gap:8px;max-width:100%;height:44px;color:var(--gold);font-weight:650}
+  #topicLabel {overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  #heading,#search,#peopleTitle {scroll-margin-top:calc(var(--header-height) + 54px)}
+}

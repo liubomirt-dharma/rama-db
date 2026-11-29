@@ -56,6 +56,66 @@ class Catalog(unittest.TestCase):
     def count(self):
         return int(re.sub(r"\D", "", self.page.locator("#count").inner_text()))
 
+    def test_topic_context(self):
+        p = self.page
+        panel = p.locator("#categoryPanel")
+        def in_panel():
+            return panel.evaluate("""el => {
+              const row=el.querySelector('[aria-current=page]').getBoundingClientRect();
+              const box=el.getBoundingClientRect();
+              return row.top >= box.top-1 && row.bottom <= box.bottom+1 && row.height > 0;
+            }""")
+        for w,h in [(360,800),(390,844),(430,932),(768,1024),(1024,768),
+                    (1280,800),(1440,900),(1920,1080)]:
+            with self.subTest(width=w):
+                p.set_viewport_size({"width":w,"height":h})
+                p.goto(self.url)
+                if w < 1024:
+                    p.locator("#currentTopic").click()
+                for key in ("section:varna","cat:varnas"):
+                    branch = panel.locator(f'details[data-branch="{key}"]')
+                    if not branch.evaluate("d=>d.open"):
+                        branch.locator(":scope > summary").click()
+                panel.locator("[data-cat=kshatriyas]").click()
+                for topic in ("vaishyas","shudras","kshatriyas"):
+                    if w < 1024:
+                        p.locator("#currentTopic").click()
+                    self.assertTrue(in_panel())
+                    panel.locator(f"[data-cat={topic}]").click()
+                    start = p.locator("#topicPath").bounding_box()["y"]
+                    offset = p.evaluate("document.querySelector('header').offsetHeight + document.querySelector('#topicStrip').offsetHeight")
+                    self.assertAlmostEqual(start, offset+8, delta=2)
+                    expect(p.locator("#topicPath > [aria-current]")).to_have_text(p.locator("#heading").inner_text())
+                    if w < 1024:
+                        expect(p.locator("#topicDrawer")).to_be_hidden()
+                        expect(p.locator("#topicLabel")).to_contain_text(p.locator("#heading").inner_text())
+                    else:
+                        self.assertTrue(in_panel())
+                        top = panel.evaluate("el=>el.scrollTop")
+                        p.evaluate("scrollBy(0,80)")
+                        self.assertEqual(top,panel.evaluate("el=>el.scrollTop"))
+                p.go_back()
+                expect(p.locator("#heading")).to_contain_text("Шудры")
+                p.go_forward()
+                expect(p.locator("#heading")).to_contain_text("Кшатрии")
+                p.reload()
+                expect(p.locator("#heading")).to_contain_text("Кшатрии")
+                p.locator("#topicPath a").last.click()
+                expect(p.locator("#heading")).to_have_text("Варны и подварны")
+        p.goto(self.url+"#cat=vanaprastha&sort=old")
+        p.set_viewport_size({"width":768,"height":1024})
+        p.locator("#currentTopic").click()
+        self.assertTrue(in_panel())
+        p.set_viewport_size({"width":1024,"height":768})
+        expect(p.locator("#topicDrawer")).to_be_hidden()
+        self.assertTrue(in_panel())
+        expect(p.locator("#sort")).to_have_value("old")
+        for other in ("#allVideos","#saved"):
+            p.locator(other).click()
+            p.go_back()
+            expect(panel.locator("[data-cat=vanaprastha]")).to_have_attribute("aria-current","page")
+            self.assertTrue(in_panel())
+
     def test_people_directory(self):
         p = self.page
         entry = p.locator("aside #categoryPanel").get_by_role("link", name="Личности", exact=True)
@@ -406,9 +466,9 @@ class Catalog(unittest.TestCase):
                     self.assertGreater(expected, 0)
                     attr = "data-cat" if category else "data-section-select"
                     button = self.page.locator(f'#categories [{attr}="{row["id"]}"]')
-                    details = button.locator("..")
-                    if not details.evaluate("d => d.open"):
-                        details.locator("summary").click()
+                    for details in button.locator("xpath=ancestor::details").all():
+                        if not details.evaluate("d => d.open"):
+                            details.locator(":scope > summary").click()
                     self.assertEqual(int(button.locator("small").inner_text()), expected)
                     button.click()
                     self.assertEqual(self.count(), expected)
