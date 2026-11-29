@@ -31,7 +31,7 @@ class BuildUpdates(unittest.TestCase):
                 with patch.object(seo,"ROOT",root), redirect_stdout(StringIO()):
                     seo.build(out)
             # The verified cache is copied to the new build and used consistently by OG and Schema.
-            shutil.copy(seo.ROOT/"assets/social-cover.jpg",root/"assets/video-covers"/(vid+".jpg"))
+            shutil.copy(seo.ROOT/"assets/rama-krishna-arjuna-ukrainian-devotees-social.jpg",root/"assets/video-covers"/(vid+".jpg"))
             rebuild()
             seminar = out/"seminars/next-seminar/index.html"
             watch = out/"video"/vid/"index.html"

@@ -35,8 +35,8 @@ body.light {--bg:#f7f5ed; --surface:#fffdf7; --surface2:#edece2; --line:#cdcfc2;
 .searchbox input {min-width:0; min-height:48px}
 #clear {min-width:44px; min-height:44px}
 .hero-copy .searchhelp {font:normal 13px/1.45 system-ui,sans-serif; color:var(--hero-muted); margin:8px 0 0}
-.hero-art {position:relative; min-width:0}
-.hero-art img {position:absolute; inset:0; width:100%; height:100%; object-fit:cover; object-position:64% 35%}
+.hero-art {position:relative; min-width:0; aspect-ratio:1672/941; align-self:center; width:100%}
+.hero-art img {position:absolute; inset:0; width:100%; height:100%; object-fit:contain}
 .hero .quick {display:flex; margin:14px 0 0; gap:6px}
 .quick a,.quick button {display:inline-flex; align-items:center; justify-content:center; border:1px solid var(--line); background:var(--surface); border-radius:24px; padding:6px 12px; font-size:14px; line-height:1.25; color:var(--text)}
 .quick a:is(:hover,[aria-current]),.quick button:hover {border-color:var(--gold); color:var(--gold); background:var(--selected)}
@@ -103,8 +103,7 @@ body:has(#topicDrawer[open]) {overflow:hidden}
   .hero-copy {width:100%; padding:16px}
   .hero h1 {font-size:clamp(32px,8vw,46px)}
   .hero-copy>p {font-size:15px; line-height:1.4; margin:8px 0 12px}
-  .hero-art {order:-1; aspect-ratio:3.5}
-  .hero-art img {object-position:65% 44%}
+  .hero-art {order:-1}
   .quick [data-shortcut]:nth-child(n+7) {display:none}
   .quick a,.quick button {font-size:13px; padding:4px 9px}
   .hero .quick {gap:4px}
@@ -150,9 +149,7 @@ body:has(#topicDrawer[open]) {overflow:hidden}
   body {padding-bottom:calc(var(--bottom-height,58px) + 12px)}
   html {scroll-padding-bottom:calc(var(--bottom-height,58px) + 10px)}
 }
-@media(max-width:580px) {.hero-art img {object-position:65% 8%}}
 @media(max-width:580px) {
-  .hero-art {aspect-ratio:640/225}
   .stat {display:grid; grid-template-columns:max-content minmax(0,1fr)}
 }
 

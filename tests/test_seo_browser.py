@@ -45,6 +45,34 @@ class SeoBrowser(unittest.TestCase):
         self.addCleanup(self.assertEqual,errors,[])
         return page
 
+    def test_hero_layout_and_resource(self):
+        sizes = [(360, 800), (390, 844), (430, 932), (768, 1024),
+                 (1024, 768), (1280, 800), (1920, 1080), (800, 360),
+                 (844, 390), (932, 430)]
+        for theme in ("light", "dark"):
+            for width, height in sizes:
+                with self.subTest(theme=theme, width=width, height=height):
+                    page = self.new_page(viewport={"width":width, "height":height},
+                                         has_touch=width <= 1024, device_scale_factor=2)
+                    page.add_init_script(f"localStorage.setItem('rama-theme', '{theme}')")
+                    failures = []
+                    page.on("response", lambda r: failures.append(r.url)
+                            if r.url.startswith(self.base) and r.status >= 400 else None)
+                    page.goto(self.base)
+                    hero = page.locator(".hero-art img")
+                    hero.evaluate("(img) => img.decode()")
+                    rect = hero.bounding_box()
+                    self.assertAlmostEqual(rect["width"] / rect["height"], 1672/941, places=2)
+                    self.assertLessEqual(rect["x"] + rect["width"], width + 1)
+                    self.assertEqual(hero.evaluate("img => getComputedStyle(img).objectFit"), "contain")
+                    self.assertEqual(page.locator("body").evaluate("b => b.classList.contains('light')"),
+                                     theme == "light")
+                    files = page.evaluate("""performance.getEntriesByType('resource')
+                        .map(r => r.name).filter(n => n.includes('ukrainian-devotees-') && n.endsWith('.webp'))""")
+                    self.assertEqual(files, [hero.evaluate("img => img.currentSrc")])
+                    self.assertFalse(failures)
+                    page.close()
+
     def test_sharing_links_and_timecode(self):
         p = self.new_page(viewport={"width":390,"height":844},is_mobile=True,has_touch=True,
                           permissions=["clipboard-read","clipboard-write"])
