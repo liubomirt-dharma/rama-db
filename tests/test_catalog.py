@@ -515,6 +515,75 @@ class Catalog(unittest.TestCase):
         dialog.locator("#close").click()
         dialog.wait_for(state="hidden")
 
+    def test_favorite_controls_and_undo(self):
+        p = self.page
+        ids = p.locator("[data-bookmark]").evaluate_all("bs=>bs.slice(0,3).map(b=>b.dataset.bookmark)")
+        p.evaluate("ids=>localStorage.setItem('rama-favorites',JSON.stringify(ids))", ids)
+        p.goto(self.url+"#saved=1")
+        p.reload()
+        for width in (390,768,1280):
+            p.set_viewport_size({"width":width,"height":844})
+            for layout in ("grid","text","list"):
+                p.locator(f'[data-layout="{layout}"]:is(button)').click()
+                button = p.locator(f'[data-bookmark="{ids[0]}"]')
+                expect(button).to_have_text("Убрать из избранного")
+                self.assertGreaterEqual(button.bounding_box()["height"],44)
+                self.assertTrue(button.evaluate("b=>b.scrollWidth<=b.clientWidth"))
+                before = p.url
+                button.click()
+                expect(button).to_have_count(0)
+                expect(p.locator("#savedCount")).to_have_text("(2)")
+                expect(p.locator("#favoriteMessage")).to_have_text("Материал удалён из избранного")
+                p.locator("#undoFavorite").click()
+                expect(button).to_have_text("Убрать из избранного")
+                expect(p.locator("#savedCount")).to_have_text("(3)")
+                self.assertEqual(p.url,before)
+                self.assertEqual(set(ids),set(p.evaluate("JSON.parse(localStorage.getItem('rama-favorites'))")))
+        p.goto(self.url+"#mode=videos")
+        button = p.locator("[data-bookmark]").first
+        button.click(click_count=2)
+        expect(button).to_have_text("Добавить в избранное")
+        context = self.browser.new_context()
+        self.addCleanup(context.close)
+        first, other = context.new_page(), context.new_page()
+        first.goto(p.url)
+        other.goto(p.url)
+        first.locator("[data-bookmark]").first.click()
+        expect(other.locator("[data-bookmark]").first).to_have_text("Убрать из избранного")
+        other.close()
+
+    def test_saved_list_scroll_on_removal(self):
+        p = self.page
+        ids = [item["id"] for item in self.items[:60]]
+        p.evaluate("ids=>localStorage.setItem('rama-favorites',JSON.stringify(ids))",ids)
+        p.goto(self.url+"#saved=1")
+        p.reload()
+        button = p.locator("[data-bookmark]").nth(10)
+        button.evaluate("b=>b.scrollIntoView({block:'center'})")
+        button.evaluate("b=>b.addEventListener('click',()=>window.beforeRemoval=scrollY,{once:true})")
+        button.click()
+        self.assertEqual(p.evaluate("scrollY"),p.evaluate("window.beforeRemoval"))
+
+    def test_all_videos_button_colors(self):
+        p = self.page
+        button = p.locator("#allVideos")
+        for light in (False,True):
+            if light:
+                p.locator("#theme").click()
+            before = button.bounding_box()
+            button.hover()
+            expect(button).to_have_css("background-color","rgb(255, 255, 255)")
+            expect(button).to_have_css("color","rgb(0, 0, 0)")
+            self.assertEqual(before,button.bounding_box())
+            p.mouse.move(5,5)
+            expect(button).to_have_css("background-color","rgb(237, 191, 121)")
+        phone = self.browser.new_page(is_mobile=True,has_touch=True,viewport={"width":390,"height":844})
+        self.addCleanup(phone.context.close)
+        phone.goto(self.url)
+        phone.locator("#allVideos").tap()
+        expect(phone.locator("#allVideos")).to_have_css("background-color","rgb(237, 191, 121)")
+        expect(phone.locator("#allVideos")).to_have_attribute("aria-current","page")
+
     def test_filters_and_storage(self):
         p = self.page
         p.locator('#quick a[href="#cat=war-seminar"]').click()

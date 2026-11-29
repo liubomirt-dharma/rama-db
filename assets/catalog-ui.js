@@ -114,7 +114,15 @@ function videoResults() {
 function layoutTab() { return videoResults() ? 'videos' : mode }
 $('peopleTotal').textContent=$('peopleList').childElementCount;
 let directoryOpen=false, person='', source='';
-let bookmarks=new Set();try{bookmarks=new Set(JSON.parse(localStorage.getItem('rama-favorites')||'[]'));if(localStorage.getItem('rama-theme')==='light')document.body.classList.add('light')}catch(e){}
+const favoriteKey = 'rama-favorites';
+function readFavorites() {
+  try {
+    const ids = JSON.parse(localStorage.getItem(favoriteKey));
+    return new Set(Array.isArray(ids) ? ids : []);
+  } catch { return new Set() }
+}
+let bookmarks=readFavorites();
+try{if(localStorage.getItem('rama-theme')==='light')document.body.classList.add('light')}catch(e){}
 const archive=createShellingPanel(db.items,vidMap,()=>{limit=24;render(true)});
 function archiveActive(){return category==='shelling' && mode==='items' && !savedOnly && !directoryOpen}
 let category='',section='',mode='items',savedOnly=false,limit=24,last=[],searchTimer; function readLocation(){
@@ -292,17 +300,21 @@ function keywordButton(item,k) {
     ? `<button data-event-place="${safe(city)}" aria-pressed="${archive.selected.has(city)}">${hl(k)}</button>`
     : `<button data-query="${safe(k)}" title="Поиск по метке">${hl(k)}</button>`;
 }
+const favoriteLabel = saved => saved ? 'Убрать из избранного' : 'Добавить в избранное';
+function favoriteButton(id) {
+  const saved = bookmarks.has(id);
+  return `<button type="button" class="bookmark" aria-pressed="${saved}" data-bookmark="${safe(id)}">${favoriteLabel(saved)}</button>`;
+}
 function videoCard(item) {
   const id = safe(item.id), video = item.v;
   const count = (chapters.get(video.id) || []).filter(row => row.type !== 'service').length;
-  const saved = bookmarks.has(item.id);
   return `<article class="result video-record">
     <h3><a href="video/${encodeURIComponent(video.id)}/">${hl(video.title)}</a></h3>
     ${views[layoutTab()] === 'text' ? '' : `<button class="thumb-link" data-open="${id}" aria-label="Смотреть полное видео">${thumbnail(video.id)}</button>`}
     <div class="meta">${safe(video.date)} ${count ? ` · <a href="#source=${encodeURIComponent(video.id)}">${quantity(count,'материал','материала','материалов')}</a>` : ''}</div>
     <div class="actions"><button class="primary" data-open="${id}">▷ Смотреть</button>
     ${youtubeLink(video.id)}
-    <button class="bookmark ${saved?'on':''}" aria-pressed="${saved}" aria-label="${saved?'Удалить из избранного':'В избранное'}" data-bookmark="${id}">${saved?'★':'☆'}</button></div>
+    ${favoriteButton(item.id)}</div>
     <details class="record-info" data-record="${safe(video.id)}" ${expandedVideos.has(video.id)?'open':''}>
     <summary>О выпуске и тайм-коды</summary></details></article>`;
 }
@@ -323,7 +335,6 @@ function recordContent(id) {
 function card(i, nested=false) {
   const id = safe(i.id);
   const video = i.v;
-  const tagged = bookmarks.has(i.id);
   const showImage = !nested && views[layoutTab()] !== 'text';
   const label = !category && catMap.get(i.cats?.[0])?.name;
   const tags = (i.keywords || []).map(k => keywordButton(i,k));
@@ -349,7 +360,7 @@ function card(i, nested=false) {
       ${i.seconds != null ? `<button class="stamp" data-open="${id}" aria-label="Открыть с ${timestamp(i.seconds)}">${timestamp(i.seconds)}</button>` : `<span class="meta-type">${safe(typeName[i.type])}</span>`}
       <button class="primary" data-open="${id}">▷ Смотреть</button>
       ${youtubeLink(i.video, singleton ? null : i.seconds)}
-      <button class="bookmark ${tagged ? 'on' : ''}" aria-pressed="${tagged}" data-bookmark="${id}" aria-label="${tagged ? 'Удалить из избранного' : 'В избранное'}">${tagged ? '★' : '☆'}</button>
+      ${favoriteButton(i.id)}
     </div></article>`;
 }
 function groupResults() {
@@ -480,6 +491,7 @@ $('activeFilters').onclick = e => {
   limit=24; categories(); render(true);
 };
 function render(navigate=false){
+  document.documentElement.classList.toggle('favorites-view',savedOnly);
   clearTimeout(searchTimer);
   archive.activate(archiveActive());
   const collection = videoResults() && !category && !section && !person && !source && !$('search').value && !directoryOpen;
@@ -549,15 +561,55 @@ function videoSharePath(item) {
   return item.id.startsWith('video:') ? path : path+'#'+encodeURIComponent(item.id);
 }
 function openItem(id){const i=byId.get(id);if(!i)return;const v=i.v||{},items=(chapters.get(i.video)||[]).filter(c=>c.seconds!=null).sort((a,b)=>a.seconds-b.seconds);const refs=(v.references||[]).filter(r=>linkURL(r.url));$('detailContent').innerHTML=`<h2 id="detailTitle">${safe(i.title)}</h2><p class="meta">${safe(v.title||'')} · ${safe(v.date||'')}</p><iframe title="Видео YouTube" src="https://www.youtube-nocookie.com/embed/${encodeURIComponent(i.video)}${i.seconds == null ? '' : '?start='+Number(i.seconds)}" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowfullscreen></iframe>${i.keywords?.length?`<div class="tags">${i.keywords.map(k=>archive.enabled?keywordButton(i,k):`<button data-query="${safe(k)}">${safe(k)}</button>`).join('')}</div>`:''}<p><a class="primary" href="${safe(yt(i.video,i.seconds))}" target="_blank" rel="noopener noreferrer">Открыть на YouTube ↗</a> <button class="subtle" data-share-url="${safe(videoSharePath(i))}" data-share-title="${safe(i.title)}">Поделиться</button></p>${items.length?`<h3>Все тайм-коды (${items.length})</h3>${items.map(c=>`<div class="chapter"><a href="${safe(yt(c.video,c.seconds))}" target="_blank" rel="noopener noreferrer">${timestamp(c.seconds)}</a><span>${safe(c.title)}</span></div>`).join('')}`:'<p class="meta">Это видео не имеет тайм-кодов в исходной базе.</p>'}${v.descriptions?.length?`<h3>Описания</h3>${v.descriptions.map(d=>`<p>${safe(d)}</p>`).join('')}`:''}${refs.length?`<div class="detailslinks"><h3>Дополнительные источники</h3>${refs.map(r=>`<p><a href="${safe(linkURL(r.url))}" target="_blank" rel="noopener noreferrer">${safe(r.text||r.url)} ↗</a></p>`).join('')}<small>Доступность внешних источников не проверена.</small></div>`:''}`;$('detail').showModal()}
-$('close').onclick=()=>$('detail').close();$('detail').addEventListener('close',()=>$('detailContent').innerHTML='');document.addEventListener('click',e=>{const place=e.target.closest('[data-event-place]');if(place){if($('detail').open)$('detail').close();archive.toggleCity(place.dataset.eventPlace);return}const b=e.target.closest('[data-cat],[data-section-select],[data-open],[data-bookmark],[data-query],[data-clear-filters]');if(!b)return;if(b.dataset.clearFilters!==undefined){clearInPlace();return}if(b.dataset.cat!==undefined){setCategory(b.dataset.cat);return}if(b.dataset.sectionSelect!==undefined){setSection(b.dataset.sectionSelect);return}if(b.dataset.open)openItem(b.dataset.open);if(b.dataset.bookmark){const id=b.dataset.bookmark;bookmarks.has(id)?bookmarks.delete(id):bookmarks.add(id);try{localStorage.setItem('rama-favorites',JSON.stringify([...bookmarks]))}catch{}
-if(savedOnly)render();else{
-  const on=bookmarks.has(id);
-  for(const b of $('results').querySelectorAll('[data-bookmark="'+CSS.escape(id)+'"]')){
-  b.setAttribute('aria-pressed',String(on));
-  b.setAttribute('aria-label',on?'Удалить из избранного':'В избранное');
-  b.classList.toggle('on',on);b.textContent=on?'★':'☆';}
-  $('savedCount').textContent=bookmarks.size?'('+bookmarks.size+')':'';
-}}if(b.dataset.query){if($('detail').open)$('detail').close();clearFilters();$('search').value=b.dataset.query.includes(' ')?'"'+b.dataset.query+'"':b.dataset.query;category='';section='';mode='items';categories();render(true);jumpResults()}});
+function refreshFavorites() {
+  if (savedOnly) {
+    const previousY = window.scrollY;
+    const buttons = [...$('results').querySelectorAll('[data-bookmark]')];
+    const focused = buttons.indexOf(document.activeElement);
+    render();
+    if (focused >= 0) {
+      const next = $('results').querySelectorAll('[data-bookmark]');
+      (next[Math.min(focused,next.length-1)] || $('heading')).focus({preventScroll:true});
+    }
+    if (window.scrollY !== previousY) window.scrollTo({top:previousY,behavior:'instant'});
+  } else {
+    for (const button of $('results').querySelectorAll('[data-bookmark]')) {
+      const saved = bookmarks.has(button.dataset.bookmark);
+      if (button.getAttribute('aria-pressed') === String(saved)) continue;
+      button.setAttribute('aria-pressed',String(saved));
+      button.textContent = favoriteLabel(saved);
+    }
+    $('savedCount').textContent = bookmarks.size ? '('+bookmarks.size+')' : '';
+  }
+}
+let toastTimer, removedFavorite;
+function hideFavoriteToast() {
+  clearTimeout(toastTimer);
+  $('favoriteToast').hidden = true;
+  removedFavorite = null;
+}
+function setFavorite(id, saved) {
+  if (saved) bookmarks.add(id);
+  else bookmarks.delete(id);
+  try { localStorage.setItem(favoriteKey,JSON.stringify([...bookmarks])) } catch {}
+  refreshFavorites();
+  clearTimeout(toastTimer);
+  removedFavorite = saved ? null : id;
+  $('favoriteToast').hidden = false;
+  $('favoriteMessage').textContent = saved ? 'Материал добавлен в избранное' : 'Материал удалён из избранного';
+  $('undoFavorite').hidden = saved;
+  toastTimer = setTimeout(hideFavoriteToast,8000);
+}
+$('undoFavorite').onclick = () => {
+  if (removedFavorite) setFavorite(removedFavorite,true);
+};
+window.addEventListener('storage',event=>{
+  if (event.key !== favoriteKey && event.key !== null) return;
+  bookmarks = readFavorites();
+  hideFavoriteToast();
+  refreshFavorites();
+});
+$('close').onclick=()=>$('detail').close();$('detail').addEventListener('close',()=>$('detailContent').innerHTML='');document.addEventListener('click',e=>{const place=e.target.closest('[data-event-place]');if(place){if($('detail').open)$('detail').close();archive.toggleCity(place.dataset.eventPlace);return}const b=e.target.closest('[data-cat],[data-section-select],[data-open],[data-bookmark],[data-query],[data-clear-filters]');if(!b)return;if(b.dataset.clearFilters!==undefined){clearInPlace();return}if(b.dataset.cat!==undefined){setCategory(b.dataset.cat);return}if(b.dataset.sectionSelect!==undefined){setSection(b.dataset.sectionSelect);return}if(b.dataset.open)openItem(b.dataset.open);if(b.dataset.bookmark){const id=b.dataset.bookmark;setFavorite(id,!bookmarks.has(id));return}if(b.dataset.query){if($('detail').open)$('detail').close();clearFilters();$('search').value=b.dataset.query.includes(' ')?'"'+b.dataset.query+'"':b.dataset.query;category='';section='';mode='items';categories();render(true);jumpResults()}});
 $('quick').onclick = e => {
   const link = e.target.closest('a');
   if (!link || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
