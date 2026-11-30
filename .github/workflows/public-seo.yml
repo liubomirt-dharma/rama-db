@@ -33,6 +33,7 @@ jobs:
             jq -er --arg path "$path" 'first(.workflow_runs[] | select(.path == $path)) | .id')
           echo "Published artifact from run $run" >> "$GITHUB_STEP_SUMMARY"
           echo "run=$run" >> "$GITHUB_OUTPUT"
+          jq -r '"source=\(.build_type) \(.source.branch // "")\(.source.path // "")"' "$RUNNER_TEMP/pages.json" >> "$GITHUB_OUTPUT"
       - name: Download the Pages deployment artifact
         id: artifact
         uses: actions/download-artifact@v4
@@ -42,12 +43,19 @@ jobs:
           github-token: ${{ github.token }}
           path: ${{ runner.temp }}/publication
       - name: Compare anonymous HTTP responses with the public site and artifact
+        id: probe
         if: ${{ !cancelled() }}
         run: |
           archive="$RUNNER_TEMP/publication/artifact.tar"
           options=()
-          if [ -f "$archive" ]; then options+=(--archive "$archive"); fi
-          python scripts/check_public_seo.py "${options[@]}" --report "$RUNNER_TEMP/seo.md"
-      - name: Publish the diagnostic report
+          if [ "${{ steps.artifact.outcome }}" = success ]; then options+=(--archive "$archive"); fi
+          python scripts/check_public_seo.py "${options[@]}" --report "$RUNNER_TEMP/seo.md" --outputs "$GITHUB_OUTPUT"
+      - name: "Project GETs · homepage ${{ steps.probe.outputs.home }} · sitemap ${{ steps.probe.outputs.map }} · robots ${{ steps.probe.outputs.robots }}"
         if: ${{ !cancelled() }}
         run: cat "$RUNNER_TEMP/seo.md" >> "$GITHUB_STEP_SUMMARY"
+      - name: "Host GETs · /robots.txt ${{ steps.probe.outputs.hostrobots }} · /sitemap.xml ${{ steps.probe.outputs.hostmap }}"
+        if: ${{ !cancelled() }}
+        run: test -s "$RUNNER_TEMP/seo.md"
+      - name: "Pages ${{ steps.pages.outputs.source }} · artifact run ${{ steps.pages.outputs.run }} · ${{ steps.probe.outputs.archive_files }} SEO files · ${{ steps.probe.outputs.checked }} live canonical pages"
+        if: ${{ !cancelled() }}
+        run: test -s "$RUNNER_TEMP/publication/artifact.tar"

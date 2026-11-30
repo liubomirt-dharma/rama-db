@@ -91,11 +91,14 @@ def main():
     parser.add_argument("--archive", type=Path)
     parser.add_argument("--site", type=Path, default=Path(__file__).resolve().parents[1])
     parser.add_argument("--report", type=Path, required=True)
+    parser.add_argument("--outputs", type=Path, help="Write compact results for GitHub Actions")
     args = parser.parse_args()
     expected = (args.site/"sitemap.xml").read_bytes()
     local_urls = sitemap(expected)
     hashes = archive_hashes(args.archive)
     problems = []
+    if args.archive and not hashes:
+        problems.append("No SEO files found in Pages artifact")
     lines = ["| URL path | User-Agent | HTTP | MIME | Redirects | Response |",
              "|---|---|---:|---|---:|---|"]
     endpoints = [BASE, BASE+"sitemap.xml", BASE+"robots.txt", HOST+"/robots.txt", HOST+"/sitemap.xml"]
@@ -167,6 +170,20 @@ def main():
                   f"Compared with downloaded Pages artifact: {bool(hashes)}.",
                   "", *[f"- {problem}" for problem in problems]])
     args.report.write_text("\n".join(lines)+"\n")
+    if args.outputs:
+        with args.outputs.open("a") as output:
+            for key, url in zip(("home","map","robots","hostrobots","hostmap"), endpoints):
+                values = []
+                for agent in AGENTS:
+                    if (url,agent) in responses:
+                        code, mime, _, redirects, *_ = responses[url,agent]
+                        values.append(f"{code} {mime} ({redirects} redirects)")
+                    else:
+                        values.append("connection failed")
+                value = values[0] if values[0] == values[1] else " / ".join(values)
+                print(f"{key}={value}",file=output)
+            print(f"checked={len(verified)}/{len(local_urls)}",file=output)
+            print(f"archive_files={len(hashes)}",file=output)
     print(args.report.read_text())
     return int(bool(problems))
 
