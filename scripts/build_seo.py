@@ -242,7 +242,7 @@ def build(out, fetch=False):
         if descriptions:
             body.append('<h2>Описание</h2>'+''.join(f"<p>{escape(t)}</p>" for t in descriptions))
         if items:
-            body.append('<h2>Материалы выпуска</h2><ol class="chapter-list">')
+            body.append('<h2>Видеофрагменты выпуска</h2><ol class="chapter-list">')
         clips = []
         for n,row in enumerate(items):
             name,sec = row["title"],row["seconds"]
@@ -277,7 +277,7 @@ def build(out, fetch=False):
         for row in by_topic[key]:
             groups[row["video"]].append(row)
         entries = [(video_path(v["id"]),v["title"]) for v in sorted_videos if v["id"] in groups]
-        desc = f'{title}. Материалов в подборке: {len(by_topic[key])}. Выпуски и тематические фрагменты центра «Рама» с переходами к записи.'
+        desc = f'{title}. Видеофрагментов в подборке: {len(by_topic[key])}. Выпуски и тематические фрагменты центра «Рама» с переходами к записи.'
         parents = [("topics/","Темы"),("sections/"+cat["section"]+"/",sections[cat["section"]]["name"])]
         if cat["parent"] in cats:
             parents.append((topic_path(cat["parent"]),cats[cat["parent"]]["name"]))

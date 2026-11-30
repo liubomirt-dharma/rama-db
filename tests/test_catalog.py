@@ -116,6 +116,60 @@ class Catalog(unittest.TestCase):
             expect(panel.locator("[data-cat=vanaprastha]")).to_have_attribute("aria-current","page")
             self.assertTrue(in_panel())
 
+    def test_directory_return_and_player_favorites(self):
+        p=self.page
+        p.goto(self.url+"#cat=varnas&sort=old")
+        trigger = p.locator("#peopleNav")
+        trigger.scroll_into_view_if_needed()
+        y=p.evaluate("scrollY")
+        original=p.url
+        for close in ("top","bottom","escape"):
+            trigger.click()
+            if close=="escape":
+                p.keyboard.press("Escape")
+            else:
+                buttons=p.locator("[data-close-directory]")
+                (buttons.first if close=="top" else buttons.last).click()
+            expect(p.locator("#peopleDirectory")).to_be_hidden()
+            self.assertEqual(p.url,original)
+            self.assertAlmostEqual(p.evaluate("scrollY"),y,delta=2)
+        p.goto(self.url+"#person=trivikrama-gaudiya")
+        self.assertEqual(self.count(),1)
+        p.locator(".result .primary").click()
+        dialog=p.locator("#detail")
+        frame=dialog.locator("iframe").element_handle()
+        chapter=dialog.locator(".chapter .bookmark").first
+        key=chapter.get_attribute("data-bookmark")
+        chapter.click()
+        expect(chapter).to_have_attribute("aria-pressed","true")
+        dialog.locator("#detailTop").click()
+        self.assertTrue(frame.evaluate("el=>el.isConnected && el===document.querySelector('#detail iframe')"))
+        dialog.locator("#detailEndClose").click()
+        expect(dialog).to_be_hidden()
+        p.goto(self.url+"#saved=1")
+        p.reload()
+        p.locator(f'.bookmark[data-bookmark="{key}"]').click()
+        expect(p.locator(".result")).to_have_count(0)
+        p.goto(self.url+"#person=trivikrama-former-swami")
+        self.assertEqual(self.count(),6)
+
+    def test_people_mobile_widths(self):
+        p=self.page
+        for w,h in [(360,800),(390,844),(430,932),(768,1024),(1024,768),
+                    (1280,800),(1440,900),(1920,1080)]:
+            p.set_viewport_size({"width":w,"height":h})
+            p.goto(self.url+"#directory=people")
+            if w in (390,1280):
+                p.locator("#theme").click()
+            self.assertLessEqual(p.evaluate("document.documentElement.scrollWidth"),w)
+            p.locator("[data-close-directory]").last.click()
+            if w<1024:
+                p.locator("#currentTopic").click()
+            panel=p.locator("#categoryPanel")
+            self.assertTrue(panel.evaluate("e=>e.scrollWidth<=e.clientWidth"))
+            if w<1024:
+                p.keyboard.press("Escape")
+
     def test_people_directory(self):
         p = self.page
         entry = p.locator("aside #categoryPanel").get_by_role("link", name="Личности", exact=True)
@@ -131,7 +185,7 @@ class Catalog(unittest.TestCase):
         self.assertLessEqual(p.evaluate("document.documentElement.scrollWidth"), 320)
         links = p.locator("#peopleList a")
         names = links.locator("span").all_text_contents()
-        self.assertEqual(len(set(names)), 68)
+        self.assertEqual(len(set(names)), 145)
         self.assertNotIn("Киев", names)
         self.assertIn("Шрила Прабхупада", names)
         total = 0
@@ -151,7 +205,7 @@ class Catalog(unittest.TestCase):
                 p.go_back()
                 p.locator("#peopleDirectory").wait_for()
         self.assertNotIn("Туласи Валлабха прабху", names)
-        self.assertEqual(total, 326)
+        self.assertEqual(total, 476)
         links.filter(has_text="Шрила Прабхупада").click()
         expect(p.locator("#heading")).to_have_text("Шрила Прабхупада")
         p.locator("#videos").click()
@@ -396,7 +450,7 @@ class Catalog(unittest.TestCase):
 
     def test_inventory(self):
         self.assertEqual(hashlib.sha256(self.payload.encode()).hexdigest(),
-                         "ffd9268deb1f8284d2100cdf8efe77f01afcfdf55ed1d3c4495a6edaa75c016f")
+                         "d2c9ebcc09ffa75ed87846c265e96c4aa36b089f13e610f4d6a9fe19fac030aa")
         d = self.db
         for key in ("sections", "categories", "videos", "items"):
             self.assertEqual(len(d[key]), len({row["id"] for row in d[key]}))
@@ -416,6 +470,7 @@ class Catalog(unittest.TestCase):
     def test_reviewed_topic_memberships(self):
         # Fingerprint of the v6 public export, excluding only the reviewed memberships.
         base = json.loads(self.payload)
+        base.pop("people")
         base["videos"] = [v for v in base["videos"] if v["id"] != "Mu3WB5fEOSk"]
         base["items"] = [i for i in base["items"] if i["video"] != "Mu3WB5fEOSk"]
         base["categories"] = [c for c in base["categories"] if c["id"] not in {"about-library","varna-economy"}]
@@ -423,7 +478,7 @@ class Catalog(unittest.TestCase):
             del item["cats"]
         raw = json.dumps(base, ensure_ascii=False, separators=(",", ":")).encode()
         self.assertEqual(hashlib.sha256(raw).hexdigest(),
-                         "05a89ca3b080896c6ed7abeeeb935780b1aa4aa3dccc07b39ad1eda1559a07df")
+                         "3f497945cfe16feb9488cecf1ad0d4839218c483e6bfcbe87964ac13ea9fbdd6")
         p = self.page
         expected_topics = {
             "v001-t010221": "abuse",       # Показания учеников гурукулы
@@ -530,7 +585,7 @@ class Catalog(unittest.TestCase):
             for layout in ("grid","text","list"):
                 p.locator(f'[data-layout="{layout}"]:is(button)').click()
                 button = p.locator(f'[data-bookmark="{ids[0]}"]')
-                expect(button).to_have_text("Убрать из избранного")
+                expect(button).to_have_attribute("aria-label","Убрать из избранного")
                 self.assertGreaterEqual(button.bounding_box()["height"],44)
                 self.assertTrue(button.evaluate("b=>b.scrollWidth<=b.clientWidth"))
                 before = p.url
@@ -539,21 +594,21 @@ class Catalog(unittest.TestCase):
                 expect(p.locator("#savedCount")).to_have_text("(2)")
                 expect(p.locator("#favoriteMessage")).to_have_text("Материал удалён из избранного")
                 p.locator("#undoFavorite").click()
-                expect(button).to_have_text("Убрать из избранного")
+                expect(button).to_have_attribute("aria-label","Убрать из избранного")
                 expect(p.locator("#savedCount")).to_have_text("(3)")
                 self.assertEqual(p.url,before)
                 self.assertEqual(set(ids),set(p.evaluate("JSON.parse(localStorage.getItem('rama-favorites'))")))
         p.goto(self.url+"#mode=videos")
         button = p.locator("[data-bookmark]").first
         button.click(click_count=2)
-        expect(button).to_have_text("Добавить в избранное")
+        expect(button).to_have_attribute("aria-label","Добавить в избранное")
         context = self.browser.new_context()
         self.addCleanup(context.close)
         first, other = context.new_page(), context.new_page()
         first.goto(p.url)
         other.goto(p.url)
         first.locator("[data-bookmark]").first.click()
-        expect(other.locator("[data-bookmark]").first).to_have_text("Убрать из избранного")
+        expect(other.locator("[data-bookmark]").first).to_have_attribute("aria-label","Убрать из избранного")
         other.close()
 
     def test_saved_list_scroll_on_removal(self):
@@ -772,7 +827,7 @@ class Catalog(unittest.TestCase):
             neighbor = card.locator("xpath=following-sibling::article[1]")
             size = neighbor.bounding_box()["height"]
             record.locator("summary").click()
-            button = record.get_by_role("button",name="Свернуть список")
+            button = record.get_by_role("button",name="Свернуть")
             expect(button).to_be_visible()
             self.assertTrue(button.evaluate("b=>b===b.parentElement.lastElementChild"))
             self.assertGreaterEqual(button.bounding_box()["height"],44)
@@ -859,7 +914,7 @@ class Catalog(unittest.TestCase):
         p.locator("#mobileSaved").click()
         expect(p.locator("#heading")).to_have_text("Избранное")
         p.locator("#mobileHome").click()
-        expect(p.locator("#heading")).to_have_text("Все материалы")
+        expect(p.locator("#heading")).to_have_text("Все видеофрагменты")
         p.locator("#filterToggle").click()
         expect(p.locator("#filterFields")).to_be_hidden()
         p.locator("#quick a[href='#cat=shelling']").click()
