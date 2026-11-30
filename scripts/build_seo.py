@@ -87,6 +87,30 @@ def timestamp(seconds):
     return f"{seconds//3600:02}:{seconds//60%60:02}:{seconds%60:02}"
 
 
+def fragment_ids(rows):
+    return {row["id"] for row in rows if row["type"] == "fragment"}
+
+
+def quantity(n, one, few, many):
+    form = many
+    if not 11 <= n % 100 <= 14:
+        if n % 10 == 1:
+            form = one
+        elif 2 <= n % 10 <= 4:
+            form = few
+    return f"{n} {form}"
+
+
+def fragments(n):
+    return quantity(n, "видеофрагмент", "видеофрагмента", "видеофрагментов")
+
+
+def pubdate(value):
+    if not value:
+        return '<span class="date">Дата не указана</span>'
+    return f'<time datetime="{escape(value)}">{date.fromisoformat(value):%d.%m.%Y}</time>'
+
+
 def get_thumbnail(job):
     """Store only actual YouTube covers. The CDN can return tiny JPEG placeholders."""
     vid, folder = job
@@ -154,8 +178,8 @@ def build(out, fetch=False):
         return COVER
 
     paths = [""]
-    def page(path, heading, title, description, body, parents=(), entity=None, image=COVER, watch=False, index=True):
-        crumbs = [("", "Главная"), *parents, (path, heading)]
+    def page(path, heading, title, description, body, parents=(), entity=None, image=COVER, watch=False, index=True, catalog="", parent_index="topics/"):
+        crumbs = [("", "Главная"), *([("#indexes","Указатели")] if index else []), *parents, (path, heading)]
         breadcrumb = {"@type": "BreadcrumbList", "@id": BASE + path + "#breadcrumbs", "itemListElement": [
             {"@type": "ListItem", "position": n, "name": label, "item": BASE + route}
             for n, (route,label) in enumerate(crumbs, 1)]}
@@ -169,17 +193,22 @@ def build(out, fetch=False):
             graph.append(entity)
         meta = metadata(path, title, description, graph if index else [], image,
                         "video.other" if watch else "website", index)
-        nav = " / ".join(link(p,t) for p,t in crumbs[:-1])
+        nav = ' <span aria-hidden="true">›</span> '.join(link(p,t) for p,t in crumbs[:-1])
+        back = link(catalog, "← В интерактивный каталог").replace("<a ", '<a data-catalog-return ')
+        bottom = (f'<nav class="index-end" aria-label="Переходы в конце страницы"><a href="#top">↑ Наверх</a>'
+                  + link(parent_index, "← К указателю") + back + "</nav>") if index else ""
+        controls = f'<script defer src="{PATH}assets/index-filters.js"></script>' if 'data-index-controls' in body else ""
+        sharing = f'<script defer src="{PATH}assets/share.js"></script>' if 'data-share-url' in body else ""
         stars = f'<script defer src="{PATH}assets/favorites.js"></script>' if 'data-favorite-slot' in body else ''
         html = f"""<!doctype html>
 <html lang="ru" class="seo"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 {meta}
 <link rel="stylesheet" href="{PATH}assets/seo.css">
 <script>try{{document.documentElement.classList.toggle('light',localStorage.getItem('rama-theme')==='light')}}catch{{}}</script>
-<script defer src="{PATH}assets/share.js"></script>{stars}</head><body class="seo-page">{MARK}
-<header>{link("", SITE)} {link("videos/", "Все видео")} {link("topics/", "Темы")}</header>
-<main><nav aria-label="Путь к странице">{nav}</nav><h1>{escape(heading)}</h1>{body}</main>
-<footer>{link("", "Поиск по видеотеке")}</footer></body></html>"""
+{sharing}{stars}{controls}</head><body class="seo-page" id="top">{MARK}
+<header class="index-header"><a class="site-brand" href="{PATH}"><span class="brand-mark" aria-hidden="true">Р</span><span>{SITE}<small>Библиотека видео</small></span></a><nav aria-label="Указатели">{link("videos/","По датам")}{link("topics/","По темам")}</nav></header>
+<main><div class="index-path"><nav aria-label="Путь к странице">{nav}</nav>{back}</div><h1>{escape(heading)}</h1>{body}{bottom}</main>
+<footer>{link("videos/", "Хронологический указатель")}{link("topics/", "Тематический указатель")}</footer></body></html>"""
         if index:
             # Keep static snapshots usable at a local root and at the Pages project subpath.
             prefix = "../" * len(Path(path).parts)
@@ -201,14 +230,54 @@ def build(out, fetch=False):
     (out / "index.html").write_text(META.sub(lambda _: "<!-- seo:head -->\n"+home_meta+"\n<!-- /seo:head -->", source))
     sorted_videos = sorted(videos.values(), key=lambda v:v["date"] or "", reverse=True)
     entries = [(video_path(v["id"]),v["title"]) for v in sorted_videos]
-    page("videos/", "Все видео", "Все видео по дате публикации · " + SITE,
+    years = defaultdict(list)
+    for video in sorted_videos:
+        years[(video["date"] or "")[:4]].append(video)
+    options = "".join(f'<option value="{year or "unknown"}">{year or "Без даты"}</option>' for year in years)
+    chron = ['<p class="intro">Все выпуски канала в хронологическом порядке. Выберите видео, чтобы открыть его содержание и видеофрагменты.</p>',
+             f'<div class="overview"><span>Всего видео: {len(videos)}</span>'+link("#mode=videos&sort=new","Открыть все видео в каталоге")+'</div>',
+             '<div data-index-controls hidden><label>Название выпуска<input type="search" id="indexQuery"></label>'
+             f'<label>Год<select id="indexYear"><option value="">Все годы</option>{options}</select></label>'
+             '<label>Порядок<select id="indexOrder"><option value="new">Сначала новые</option><option value="old">Сначала ранние</option></select></label></div>',
+             '<p id="indexStatus" role="status"></p><div id="chronology">']
+    for year, group in years.items():
+        chron.append(f'<section data-year="{year or "unknown"}"><h2>{year+" год" if year else "Без даты"}</h2><ul class="release-list">')
+        for video in group:
+            count = len(fragment_ids(by_video[video["id"]]))
+            qty = f'<small>{fragments(count)}</small>' if count else ""
+            chron.append(f'<li>{pubdate(video["date"])}{link(video_path(video["id"]),video["title"])}{qty}</li>')
+        chron.append("</ul></section>")
+    chron.append("</div>")
+    page("videos/", "Хронологический указатель видео", "Хронологический указатель видео · " + SITE,
          f"Полный каталог видеотеки центра «Рама». {len(videos)} выпусков с датами, описаниями и ссылками на главы.",
-         listing(f'<time>{escape(v["date"] or "")}</time> · '+link(video_path(v["id"]),v["title"]) for v in sorted_videos),
-         entity=item_list(entries))
+         "".join(chron),entity=item_list(entries),catalog="#mode=videos&sort=new",parent_index="#indexes")
     section_entries = [("sections/"+sid+"/", s["name"]) for sid,s in sections.items() if any(c["section"]==sid for c in cats.values())]
-    page("topics/", "Тематические разделы", "Тематический указатель · " + SITE,
+
+    def topic_tree(section, parent=None):
+        rows = []
+        for key, cat in cats.items():
+            if cat["section"] != section or (cat["parent"] if cat["parent"] in cats else None) != parent:
+                continue
+            count = len(fragment_ids(by_topic[key]))
+            caption = fragments(count)
+            if not count:
+                # A few special collections contain whole videos instead of chapters.
+                caption += f' · {len({row["video"] for row in by_topic[key]})} видео'
+            rows.append('<li data-topic><div>'+link(topic_path(key),cat["name"])+
+                        f'<small>{caption}</small></div>'+topic_tree(section,key)+'</li>')
+        return '<ul class="topic-tree">'+"".join(rows)+'</ul>' if rows else ""
+
+    theme_body = ['<p class="intro">Компактный список тем видеотеки. Выберите тему, чтобы просмотреть связанные с ней видеофрагменты.</p>',
+                  '<div data-index-controls hidden><label>Название темы<input type="search" id="indexQuery"></label></div>',
+                  '<p id="indexStatus" role="status"></p><div id="themeIndex">']
+    for path, name in section_entries:
+        sid = path.split("/")[1]
+        unique = fragment_ids(row for key, cat in cats.items() if cat["section"]==sid for row in by_topic[key])
+        theme_body.append('<section><h2>'+link(path,name)+'</h2><p class="section-count">'+fragments(len(unique))+'</p>'+topic_tree(sid)+'</section>')
+    theme_body.append("</div>")
+    page("topics/", "Тематический указатель", "Тематический указатель · " + SITE,
          "Разделы видеотеки о варнашраме, сознании Кришны, шастрах и современных общественных вопросах.",
-         listing(link(p,t) for p,t in section_entries), entity=item_list(section_entries))
+         "".join(theme_body), entity=item_list(section_entries),parent_index="#indexes")
 
     def favorite_slot(row):
         return f'<span data-favorite-slot="{escape(row["id"])}"></span>'
@@ -240,7 +309,7 @@ def build(out, fetch=False):
             video["uploadDate"] = date.fromisoformat(date_text).isoformat()
         body = [f'<iframe class="watch-player" loading="lazy" title="{escape(title)}" src="{embed}" width="800" height="450" allow="encrypted-media; picture-in-picture; fullscreen" allowfullscreen></iframe>',
                 '<p data-current-chapter aria-live="polite"></p>',
-                f'<div class="tools"><time>{escape(date_text or "")}</time><a data-youtube href="{yt}">Открыть на YouTube</a>{share(path,title,True)}</div>']
+                f'<div class="tools">{pubdate(date_text)}<a data-youtube href="{yt}">Открыть на YouTube</a>{share(path,title,True)}</div>']
         if topics:
             body.append('<h2>Темы выпуска</h2><nav aria-label="Темы выпуска">'+" · ".join(link(topic_path(c),cats[c]["name"]) for c in topics)+'</nav>')
         if descriptions:
@@ -254,9 +323,9 @@ def build(out, fetch=False):
                 body.append(f'<li id="{row["id"]}"><span>{escape(name)}</span> {favorite_slot(row)}</li>')
                 continue
             moment = path + f'?t={sec}'
-            body.append(f'<li id="{row["id"]}" data-seconds="{sec}"><span><a class="time-link" href="{PATH+moment}">{timestamp(sec)}</a> '
-                        f'<span class="chapter-name">{escape(name)}</span> · <a class="youtube-time" href="{yt}&amp;t={sec}s">YouTube</a> '
-                        f'{share(moment,name)}</span> {favorite_slot(row)}</li>')
+            body.append(f'<li id="{row["id"]}" data-seconds="{sec}"><a class="time-link" href="{PATH+moment}">{timestamp(sec)}</a> '
+                        f'<span class="chapter-name">{escape(name)}</span><a class="youtube-time" href="{yt}&amp;t={sec}s">YouTube</a> '
+                        f'{favorite_slot(row)}</li>')
             if n+1 < len(dated) and row["type"]!="service" and dated[n+1]["seconds"]>sec:
                 clips.append({"@type":"Clip","name":name,"startOffset":sec,"endOffset":dated[n+1]["seconds"],"url":BASE+moment})
         if clips:
@@ -267,25 +336,27 @@ def build(out, fetch=False):
         if refs:
             body.append("<h2>Дополнительные источники</h2>"+listing(f'<a href="{escape(r["url"])}">{escape(r.get("text") or r["url"])}</a>' for r in refs))
         body.append(f'<script src="{PATH}assets/watch.js"></script>')
-        page(path,title,identity+" · Видеотека «Рама»",desc,"".join(body),[("videos/","Все видео")],video if date_text else None,image,True)
+        page(path,title,identity+" · Видеотека «Рама»",desc,"".join(body),[("videos/","Хронологический указатель")],video if date_text else None,image,True,
+             catalog="#source="+vid,parent_index="videos/")
 
     for secpath, name in section_entries:
         sid = secpath.split("/")[1]
         entries = [(topic_path(k),c["name"]) for k,c in cats.items() if c["section"]==sid]
         desc = f'{name}. Тематические подборки видеотеки: '+", ".join(t for _,t in entries[:3])+"."
-        page(secpath,name,name+" · Раздел видеотеки «Рама»",desc,share(secpath,name)+listing(link(p,t) for p,t in entries),
-             [("topics/","Темы")],item_list(entries))
+        page(secpath,name,name+" · Раздел видеотеки «Рама»",desc,share(secpath,name)+topic_tree(sid),
+             [("topics/","Тематический указатель")],item_list(entries),catalog="#section="+sid)
     for key, cat in cats.items():
         path, title = topic_path(key),cat["name"]
         groups = defaultdict(list)
         for row in by_topic[key]:
             groups[row["video"]].append(row)
         entries = [(video_path(v["id"]),v["title"]) for v in sorted_videos if v["id"] in groups]
-        desc = f'{title}. Видеофрагментов в подборке: {len(by_topic[key])}. Выпуски и тематические фрагменты центра «Рама» с переходами к записи.'
-        parents = [("topics/","Темы"),("sections/"+cat["section"]+"/",sections[cat["section"]]["name"])]
+        desc = f'{title}. Видеофрагментов в подборке: {len(fragment_ids(by_topic[key]))}. Выпуски и тематические фрагменты центра «Рама» с переходами к записи.'
+        parents = [("topics/","Тематический указатель"),("sections/"+cat["section"]+"/",sections[cat["section"]]["name"])]
         if cat["parent"] in cats:
             parents.append((topic_path(cat["parent"]),cats[cat["parent"]]["name"]))
-        body = [f'<div class="tools">{share(path,title)}{link("#cat="+key,"Открыть с фильтрами")}</div>']
+        body = [f'<p class="overview">{fragments(len(fragment_ids(by_topic[key])))} · {len(groups)} видео</p>',
+                f'<div class="tools">{link("#cat="+key,"Открыть тему в каталоге")}{share(path,title)}</div>']
         children = [c for c in cats.values() if c["parent"]==key]
         if children:
             body.append("<h2>Подтемы</h2>"+listing(link(topic_path(c["id"]),c["name"]) for c in children))
@@ -293,16 +364,17 @@ def build(out, fetch=False):
             if v["id"] not in groups:
                 continue
             vp = video_path(v["id"])
-            body.append("<h2>"+link(vp,v["title"])+"</h2>")
+            body.append('<section class="topic-release">'+pubdate(v["date"])+"<h2>"+link(vp,v["title"])+"</h2>")
             def chapter(row):
                 sec = row["seconds"]
-                return link(vp+(f"?t={sec}" if sec is not None else "#"+row["id"]),
-                            (timestamp(sec)+" · " if sec is not None else "")+row["title"]) + " " + favorite_slot(row)
-            body.append(listing(chapter(row) for row in sorted(groups[v["id"]],key=lambda r:r["seconds"] or 0)))
+                href = vp + (f"?t={sec}" if sec is not None else "#"+row["id"])
+                stamp = f'<span class="stamp">{timestamp(sec)}</span>' if sec is not None else ""
+                return f'<a class="topic-chapter" href="{PATH+href}">{stamp}<span>{escape(row["title"])}</span></a>' + favorite_slot(row)
+            body.append(listing(chapter(row) for row in sorted(groups[v["id"]],key=lambda r:r["seconds"] or 0))+"</section>")
         image = COVER
         if path.startswith("seminars/"):
             image = next((cover(k) for k in groups if cover(k)!=COVER), COVER)
-        page(path,title,title+" · Тематическая видеотека",desc,"".join(body),parents,item_list(entries),image)
+        page(path,title,title+" · Тематическая видеотека",desc,"".join(body),parents,item_list(entries),image,catalog="#cat="+key)
     page("404.html","Страница не найдена","Страница не найдена · "+SITE,"Перейдите к поиску или каталогу видео.",
          f'<p>Проверьте адрес или откройте {link("videos/","каталог видео")}.</p>',index=False)
     ns = "http://www.sitemaps.org/schemas/sitemap/0.9"

@@ -133,6 +133,23 @@ class StaticSeo(unittest.TestCase):
         self.assertIn("Sitemap: "+BASE+"sitemap.xml",(ROOT/"robots.txt").read_text())
         self.assertEqual(Document(ROOT/"404.html").tags["robots"],"noindex,follow")
 
+    def test_index_counts_and_share_controls(self):
+        def read(path):
+            return (ROOT/path/"index.html").read_text()
+        chrono = read("videos/")
+        self.assertIn(f"Всего видео: {len(self.db['videos'])}",chrono)
+        self.assertEqual(chrono.count('<li><time datetime='),sum(bool(v["date"]) for v in self.db["videos"]))
+        for category in self.topics:
+            path = ("seminars/" if "seminar" in category.split("-") else "topics/")+category
+            rows = [row for row in self.db["items"] if category in row["cats"] and row["type"]!="service"]
+            count = len({row["id"] for row in rows if row["type"]=="fragment"})
+            videos = len({row["video"] for row in rows})
+            self.assertRegex(read(path),rf'<p class="overview">{count} видеофрагмент[^<]* · {videos} видео</p>')
+        for video in self.db["videos"]:
+            watch = read("video/"+video["id"])
+            self.assertEqual(watch.count('data-share-url='),1)
+            self.assertIn('data-current-share',watch)
+
     def test_internal_references(self):
         for url in self.urls:
             route=url.removeprefix(BASE)

@@ -75,7 +75,7 @@ function videoResults() {
 }
 function layoutTab() { return videoResults() ? 'videos' : mode }
 $('peopleTotal').textContent=publicPeople.length;
-let directoryOpen=false, person='', source='';
+let directoryOpen=false, person='', source='', linkedChapter='', indexAccess=false;
 try{if(localStorage.getItem('rama-theme')==='light')document.body.classList.add('light')}catch(e){}
 const archive=createShellingPanel(db.items,vidMap,()=>{limit=24;render(true)});
 function archiveActive(){return category==='shelling' && mode==='items' && !savedOnly && !directoryOpen}
@@ -84,6 +84,9 @@ const params=new URLSearchParams(location.hash.slice(1));
 expandedVideos.clear();
 directoryOpen=params.get('directory')==='people';
 source=vidMap.has(params.get('source'))?params.get('source'):'';
+const clip = byId.get(params.get('clip'));
+linkedChapter = source && clip?.video === source ? clip.id : '';
+indexAccess = location.hash === '#indexes';
 const requestedPerson=params.get('person');
 const profile=db.people.find(p=>p.id===requestedPerson || p.name===requestedPerson || p.aliases?.includes(requestedPerson));
 person=profile?.name || '';
@@ -103,6 +106,8 @@ function focusRoutedView(){
     window.scrollTo({top:state?.directoryY || 0,behavior:'instant'});
   }
   else if(person || source || category || section){jumpResults();$('heading').focus({preventScroll:true})}
+  if (indexAccess) { $('indexes').scrollIntoView(); $('indexes').querySelector('a').focus({preventScroll:true}); indexAccess=false; }
+  if (linkedChapter) { openItem(linkedChapter); linkedChapter=''; }
 }
 let pendingDirectoryReturn;
 function showDirectory() {
@@ -769,3 +774,17 @@ new ResizeObserver(([entry])=>{
   document.documentElement.style.setProperty('--bottom-height',entry.target.offsetHeight+'px');
 }).observe(document.querySelector('.bottom-bar'));
 stats();categories();panelTop=initialPanelTop;revealTopic(true);render();$('workspace').classList.add('ready');focusRoutedView();
+
+const indexMenu = $('indexMenu');
+document.addEventListener('click', event => {
+  if (!indexMenu.contains(event.target)) indexMenu.open = false;
+});
+indexMenu.addEventListener('focusout', event => {
+  if (!indexMenu.contains(event.relatedTarget)) indexMenu.open = false;
+});
+document.addEventListener('keydown', event => {
+  if (indexMenu.open && event.key === 'Escape') {
+    indexMenu.open = false;
+    indexMenu.querySelector('summary').focus();
+  }
+});
