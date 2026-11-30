@@ -1,0 +1,53 @@
+name: Public sitemap diagnostics
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/public-seo.yml'
+      - 'scripts/check_public_seo.py'
+permissions:
+  contents: read
+  actions: read
+  pages: read
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Identify the most recent successful Pages publication
+        id: pages
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api "repos/$GITHUB_REPOSITORY/pages" > "$RUNNER_TEMP/pages.json"
+          jq '{html_url,build_type,source,status}' "$RUNNER_TEMP/pages.json" >> "$GITHUB_STEP_SUMMARY"
+          mode=$(jq -r .build_type "$RUNNER_TEMP/pages.json")
+          if [ "$mode" = workflow ]; then
+            path='.github/workflows/pages.yml'
+          else
+            path='dynamic/pages/pages-build-deployment'
+          fi
+          run=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs?branch=main&status=success&per_page=100" |
+            jq -er --arg path "$path" 'first(.workflow_runs[] | select(.path == $path)) | .id')
+          echo "Published artifact from run $run" >> "$GITHUB_STEP_SUMMARY"
+          echo "run=$run" >> "$GITHUB_OUTPUT"
+      - name: Download the Pages deployment artifact
+        id: artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: github-pages
+          run-id: ${{ steps.pages.outputs.run }}
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/publication
+      - name: Compare anonymous HTTP responses with the public site and artifact
+        if: ${{ !cancelled() }}
+        run: |
+          archive="$RUNNER_TEMP/publication/artifact.tar"
+          options=()
+          if [ -f "$archive" ]; then options+=(--archive "$archive"); fi
+          python scripts/check_public_seo.py "${options[@]}" --report "$RUNNER_TEMP/seo.md"
+      - name: Publish the diagnostic report
+        if: ${{ !cancelled() }}
+        run: cat "$RUNNER_TEMP/seo.md" >> "$GITHUB_STEP_SUMMARY"
