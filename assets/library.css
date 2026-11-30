@@ -71,18 +71,18 @@ body.light {--bg:#f7f5ed; --surface:#fffdf7; --surface2:#edece2; --line:#cdcfc2;
 .record-content h4 {margin:16px 0 4px}
 .record-content p {margin:6px 0}
 .record-content a,.chapter button {color:var(--gold)}
-.record-content .chapter {display:grid; grid-template-columns:auto 1fr}
-.record-content .chapter button {padding:0; font-variant-numeric:tabular-nums}
+.record-content .chapter {display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:6px}
+.record-content .chapter [data-open] {padding:0; font-variant-numeric:tabular-nums}
 .result .actions button,#layouts button,#groupOption,.controls select,#groupTools button {min-height:44px}
 html.favorites-view {overflow-anchor:none}
 .result .actions {flex-wrap:wrap}
-.actions .bookmark,#detail .bookmark {display:inline-flex;align-items:center;justify-content:center;gap:5px;min-width:44px;min-height:44px;margin:0;padding:4px 8px;border:0;border-radius:5px;background:transparent;color:var(--muted);font-size:13px;font-weight:450}
-.actions .bookmark[aria-pressed=true],#detail .bookmark[aria-pressed=true] {color:var(--gold);background:var(--selected)}
+.actions .bookmark,.chapter .bookmark {display:inline-flex;align-items:center;justify-content:center;gap:5px;min-width:44px;min-height:44px;margin:0;padding:4px 8px;border:0;border-radius:5px;background:transparent;color:var(--muted);font-size:13px;font-weight:450}
+.actions .bookmark[aria-pressed=true],.chapter .bookmark[aria-pressed=true] {color:var(--gold);background:var(--selected)}
 .favorite-star {width:16px;text-align:center;font-size:16px}
 .favorite-star::before {content:"☆"}
 [aria-pressed=true] > .favorite-star::before {content:"★"}
 @media (hover:hover) {
-  .actions .bookmark:hover,#detail .bookmark:hover {background:var(--hover)}
+  .actions .bookmark:hover,.chapter .bookmark:hover {background:var(--hover)}
 }
 #favoriteToast {position:fixed;z-index:6;inset:auto 12px calc(12px + env(safe-area-inset-bottom)) auto;max-width:calc(100% - 24px);display:flex;align-items:center;gap:12px;padding:8px 14px;border:1px solid var(--line);border-radius:10px;background:var(--surface);color:var(--text);box-shadow:0 3px 16px #0003}
 #favoriteToast[hidden],#undoFavorite[hidden] {display:none}
@@ -235,9 +235,18 @@ footer nav {flex-wrap:wrap;max-width:100%;overflow-wrap:anywhere}
 .detail-end button {padding:6px 14px;border:1px solid var(--line);border-radius:6px}
 #detailTop {color:var(--gold)}
 @media(max-width:520px) {
-  #detail .chapter .bookmark {font-size:0;gap:0;padding:4px}
+  .chapter .bookmark,.record-content .chapter .bookmark {font-size:0;gap:0;padding:4px}
   .detail-end button {flex:1}
 }
 @media(min-width:1200px) {#peopleList {grid-template-columns:repeat(4,minmax(0,1fr))}}
 
 .video-group > .collapse-record {margin:8px 12px 12px;max-width:calc(100% - 24px)}
+
+#peopleAlphabet {display:grid;grid-template-columns:repeat(auto-fill,minmax(44px,1fr));gap:6px;max-width:56rem;margin:1rem 0}
+#peopleAlphabet button {min-height:44px;padding:3px;border-radius:6px;background:var(--surface2);color:var(--text);font-weight:600}
+#peopleAlphabet button:disabled {opacity:.45;cursor:default}
+#peopleAlphabet button[aria-pressed=true] {background:var(--gold);color:var(--bg)}
+#directoryCount,#letterCount {color:var(--muted);margin:.3rem 0}
+#letterCount:empty {display:none}
+a.stat:focus-visible,a.stat:hover span {color:var(--gold);text-decoration:underline}
+.stat {min-width:0;flex-wrap:wrap}

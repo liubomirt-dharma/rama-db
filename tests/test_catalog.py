@@ -153,6 +153,104 @@ class Catalog(unittest.TestCase):
         p.goto(self.url+"#person=trivikrama-former-swami")
         self.assertEqual(self.count(),6)
 
+    def test_alphabet_and_inventory(self):
+        p = self.page
+        p.set_viewport_size({"width":390, "height":844})
+        stats = p.locator("#stats")
+        fragments = {i["id"] for i in self.items if i["type"] == "fragment"}
+        expect(stats.locator(".stat").filter(has_text="Видеофрагмент").locator("strong")).to_have_text(
+            f"{len(fragments):,}".replace(",", " "))
+        profiles = [x for x in self.db["people"] if any(x["name"] in i["keywords"] for i in self.items)]
+        total = len(profiles)
+        expect(stats.locator("a strong")).to_have_text(str(total))
+        expect(p.locator("#peopleTotal")).to_have_text(str(total))
+        stats.locator("a").click()
+        buttons = p.locator("#peopleAlphabet button")
+        links = p.locator("#peopleList a")
+        expect(buttons.first).to_have_attribute("aria-pressed", "true")
+        all_names = links.locator("span").all_text_contents()
+        self.assertCountEqual(all_names, [x["name"] for x in profiles])
+        self.assertTrue(p.evaluate("""names => names.every((n,i) => !i ||
+            new Intl.Collator('ru',{sensitivity:'accent'}).compare(names[i-1],n)<=0)""", all_names))
+        for button in buttons.all()[1:]:
+            letter = button.inner_text()
+            expected = [name for name in all_names if name.upper().startswith(letter)]
+            if not expected:
+                expect(button).to_be_disabled()
+                continue
+            button.click()
+            self.assertEqual(links.locator("span").all_text_contents(), expected)
+            expect(button).to_have_attribute("aria-pressed", "true")
+            expect(p.locator("#letterCount")).to_contain_text(f"«{letter}»: {len(expected)} ")
+            expect(p.locator("#directoryCount")).to_have_text(f"Всего: {total} личностей")
+        buttons.first.click()
+        expect(links).to_have_count(total)
+        buttons.filter(has_text=re.compile("^В$")).click()
+        link = links.filter(has_text="владимир путин")
+        link.scroll_into_view_if_needed()
+        y = p.evaluate("scrollY")
+        link.click()
+        self.assertTrue(p.url.endswith("#person=person-6434d6ff29d6"))
+        expect(p.locator("#heading")).to_have_text("владимир путин")
+        self.assertEqual(self.count(), sum("владимир путин" in i["keywords"] for i in self.items))
+        p.go_back()
+        expect(p.locator('[data-letter="В"]')).to_have_attribute("aria-pressed","true")
+        self.assertAlmostEqual(p.evaluate("scrollY"),y,delta=2)
+        for term in ("Владимир Путин", "владимир путин"):
+            p.goto(self.url+"#q="+term)
+            self.assertGreaterEqual(self.count(),21)
+
+    def test_directory_with_new_initials(self):
+        # A future import may contain initials beyond the Russian alphabet.
+        db = self.db
+        names = ["Ёлка", "Émile", "9-й"]
+        for number, name in enumerate(names):
+            db["people"].append({"id":f"fixture-{number}","name":name})
+            db["items"][0]["keywords"].append(name)
+        self.page.route("**/catalog.js", lambda route:route.fulfill(
+            content_type="application/javascript",body="window.RAMA_DB = "+json.dumps(db)+";"))
+        self.page.goto(self.url+"#directory=people")
+        self.page.reload()
+        for name in names:
+            self.page.get_by_role("button",name=name[0],exact=True).click()
+            expect(self.page.locator("#peopleList a span")).to_have_text([name])
+        expect(self.page.locator("#directoryCount")).to_contain_text(str(len(db["people"])))
+
+    def test_chapter_stars_across_views(self):
+        p = self.page
+        p.set_viewport_size({"width":390, "height":844})
+        p.goto(self.url+"#mode=videos&sort=new")
+        card = p.locator(".video-record").first
+        card.locator("summary").click()
+        chapters = card.locator(".chapter [data-bookmark]")
+        first, second = chapters.nth(0), chapters.nth(1)
+        one, two = [b.get_attribute("data-bookmark") for b in (first,second)]
+        first.scroll_into_view_if_needed()
+        pos = p.evaluate("scrollY")
+        first.click()
+        self.assertAlmostEqual(pos,p.evaluate("scrollY"),delta=2)
+        expect(second).to_have_attribute("aria-pressed","false")
+        second.click()
+        expect(card.locator("details")).to_have_attribute("open","")
+        expect(p.locator("#detail")).to_be_hidden()
+        for btn in (first,second):
+            expect(btn).to_have_attribute("aria-pressed","true")
+            box = btn.bounding_box()
+            self.assertGreaterEqual(min(box["width"],box["height"]),44)
+        watch = card.locator("h3 a").get_attribute("href")
+        p.goto(self.url+watch)
+        star = p.locator(f'[data-bookmark="{one}"]')
+        expect(star).to_have_attribute("aria-pressed","true")
+        frame = p.locator("iframe").get_attribute("src")
+        star.click()
+        self.assertEqual(p.locator("iframe").get_attribute("src"),frame)
+        p.goto(self.url+"#saved=1")
+        p.reload()
+        expect(p.locator(".result")).to_have_count(1)
+        expect(p.locator(f'[data-bookmark="{two}"]')).to_have_attribute("aria-pressed","true")
+        p.locator(f'[data-bookmark="{two}"]').click()
+        expect(p.locator(".result")).to_have_count(0)
+
     def test_people_mobile_widths(self):
         p=self.page
         for w,h in [(360,800),(390,844),(430,932),(768,1024),(1024,768),
@@ -162,6 +260,8 @@ class Catalog(unittest.TestCase):
             if w in (390,1280):
                 p.locator("#theme").click()
             self.assertLessEqual(p.evaluate("document.documentElement.scrollWidth"),w)
+            letters = p.locator("#peopleAlphabet button").evaluate_all("els=>els.map(e=>[e.offsetWidth,e.offsetHeight])")
+            self.assertTrue(all(min(width,height) >= 44 for width,height in letters))
             p.locator("[data-close-directory]").last.click()
             if w<1024:
                 p.locator("#currentTopic").click()
@@ -450,7 +550,7 @@ class Catalog(unittest.TestCase):
 
     def test_inventory(self):
         self.assertEqual(hashlib.sha256(self.payload.encode()).hexdigest(),
-                         "d2c9ebcc09ffa75ed87846c265e96c4aa36b089f13e610f4d6a9fe19fac030aa")
+                         "7bc8c925663e3275b4140974a7ccdc89ddf9b7d9f83b376d3404ff172590d8bb")
         d = self.db
         for key in ("sections", "categories", "videos", "items"):
             self.assertEqual(len(d[key]), len({row["id"] for row in d[key]}))
@@ -476,6 +576,8 @@ class Catalog(unittest.TestCase):
         base["categories"] = [c for c in base["categories"] if c["id"] not in {"about-library","varna-economy"}]
         for item in base["items"]:
             del item["cats"]
+            # Compare the historical topic review using the person's spelling at that release.
+            item["keywords"] = ["Владимир Путин" if k == "владимир путин" else k for k in item["keywords"]]
         raw = json.dumps(base, ensure_ascii=False, separators=(",", ":")).encode()
         self.assertEqual(hashlib.sha256(raw).hexdigest(),
                          "3f497945cfe16feb9488cecf1ad0d4839218c483e6bfcbe87964ac13ea9fbdd6")

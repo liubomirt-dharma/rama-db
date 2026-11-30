@@ -1,5 +1,5 @@
 'use strict';
-const $=id=>document.getElementById(id), db=window.RAMA_DB||{sections:[],categories:[],videos:[],items:[]};
+const $=id=>document.getElementById(id), db=window.RAMA_DB||{sections:[],categories:[],videos:[],items:[],people:[]};
 const safe=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const norm=v=>String(v??'').toLowerCase().replace(/ё/g,'е').normalize('NFKC');
 const searchAliases = new Map(db.people.flatMap(p=>(p.aliases || []).map(alias=>[norm(alias),norm(p.name)])));
@@ -38,26 +38,44 @@ for (const item of db.items) {
     }
   }
 }
-$('peopleList').innerHTML = [...people.entries()]
-  .filter(([, entry]) => entry.items.size)
-  .sort(([a], [b]) => a.localeCompare(b, 'ru'))
-  .map(([name, entry]) => `<li><a href="#${new URLSearchParams({person:entry.id})}"><span>${safe(name)}</span><small aria-label="Видеофрагментов: ${entry.items.size}">${entry.items.size}</small></a></li>`)
-  .join('');
+const collator = new Intl.Collator('ru', {sensitivity:'accent'});
+const publicPeople = [...people.values()].filter(entry => entry.items.size)
+  .sort((a,b) => collator.compare(a.name,b.name));
+const initialOf = name => [...name.trim().normalize('NFC').toLocaleUpperCase('ru')][0];
+const initials = new Set(publicPeople.map(entry => initialOf(entry.name)));
+const alphabet = new Set([...'АБВГДЕЁЖЗИЙКЛМНОПРСТУФХЦЧШЩЪЫЬЭЮЯ', ...initials]);
+const personCount = n => quantity(n,'личность','личности','личностей');
+const plural = new Intl.PluralRules('ru');
+function displayPeople(letter = '') {
+  const selected = initials.has(letter) ? letter : '';
+  const entries = selected ? publicPeople.filter(p => initialOf(p.name) === selected) : publicPeople;
+  for (const button of $('peopleAlphabet').children) {
+    button.setAttribute('aria-pressed', String(button.dataset.letter === selected));
+  }
+  $('letterCount').textContent = selected ? `На букву «${selected}»: ${personCount(entries.length)}` : '';
+  $('peopleList').innerHTML = entries.map(entry => `<li><a href="#${new URLSearchParams({person:entry.id})}"><span>${safe(entry.name)}</span><small aria-label="Видеофрагментов: ${entry.items.size}">${entry.items.size}</small></a></li>`).join('');
+}
+$('peopleAlphabet').innerHTML = ['', ...alphabet].map(letter =>
+  `<button type="button" data-letter="${safe(letter)}" ${letter && !initials.has(letter) ? 'disabled' : ''}>${safe(letter || 'Все')}</button>`
+).join('');
+$('peopleAlphabet').onclick = event => {
+  const button = event.target.closest('button[data-letter]');
+  if (!button || button.disabled) return;
+  history.replaceState({...history.state, letter:button.dataset.letter, directoryY:0}, '');
+  displayPeople(button.dataset.letter);
+};
+$('peopleList').addEventListener('click', event => {
+  const link = event.target.closest('a');
+  if (link) history.replaceState({...history.state, directoryY:window.scrollY, selectedLink:link.hash}, '');
+});
+$('directoryCount').textContent = 'Всего: ' + personCount(publicPeople.length);
 const expandedVideos = new Set();
 function videoResults() {
   return !savedOnly && (mode === 'videos' || $('kind').value === 'video');
 }
 function layoutTab() { return videoResults() ? 'videos' : mode }
-$('peopleTotal').textContent=$('peopleList').childElementCount;
+$('peopleTotal').textContent=publicPeople.length;
 let directoryOpen=false, person='', source='';
-const favoriteKey = 'rama-favorites';
-function readFavorites() {
-  try {
-    const ids = JSON.parse(localStorage.getItem(favoriteKey));
-    return new Set(Array.isArray(ids) ? ids : []);
-  } catch { return new Set() }
-}
-let bookmarks=readFavorites();
 try{if(localStorage.getItem('rama-theme')==='light')document.body.classList.add('light')}catch(e){}
 const archive=createShellingPanel(db.items,vidMap,()=>{limit=24;render(true)});
 function archiveActive(){return category==='shelling' && mode==='items' && !savedOnly && !directoryOpen}
@@ -78,7 +96,12 @@ archive.activate(archiveActive());archive.read(params);
 readLocation();
 function focusRoutedView(){
   if ($('topicDrawer').open) closeTopics();
-  if(directoryOpen)$('peopleTitle').focus();
+  if (directoryOpen) {
+    const state = history.state;
+    const link = state?.selectedLink && [...$('peopleList').querySelectorAll('a')].find(a => a.hash === state.selectedLink);
+    (link || $('peopleTitle')).focus({preventScroll:true});
+    window.scrollTo({top:state?.directoryY || 0,behavior:'instant'});
+  }
   else if(person || source || category || section){jumpResults();$('heading').focus({preventScroll:true})}
 }
 let pendingDirectoryReturn;
@@ -241,7 +264,20 @@ function clearForTopic(){
 }
 function setCategory(c){clearForTopic();category=c;section='';categories();render(true);jumpResults()}
 function setSection(s){clearForTopic();category='';section=s;categories();render(true);jumpResults()}
-function stats(){const entries=[['Видео',vidMap.size],['Тайм-коды',db.items.filter(i=>i.seconds!=null).length],['Тематические категории',db.categories.filter(c=>counts.get(c.id)).length],['Видеофрагменты каталога',db.items.filter(i=>i.type!=='service').length]];$('stats').innerHTML=entries.map(([k,v])=>`<div class="stat"><strong>${v.toLocaleString('ru-RU')}</strong><span>${k}</span></div>`).join('');if(db.preview||!db.items.length){$('notice').hidden=false;$('notice').innerHTML='<strong>Предварительная версия.</strong> '+(db.items.length?'Загружен только небольшой проверяемый образец из таблицы. ':'База ещё не импортирована. ')+'Полная база появится после сборки с исходным Excel.'}}
+function stats() {
+  const fragments = new Set(index.filter(i => i.type === 'fragment').map(i => i.id)).size;
+  const entries = [
+    [vidMap.size, 'Видео'],
+    [fragments, countNoun(fragments, 'Видеофрагмент', 'Видеофрагмента', 'Видеофрагментов')],
+    [db.categories.filter(c => counts.get(c.id)).length, 'Тематические категории'],
+    [publicPeople.length, countNoun(publicPeople.length, 'Личность', 'Личности', 'Личностей'), '#directory=people']
+  ];
+  $('stats').innerHTML = entries.map(([count, title, href]) => {
+    const content = `<strong>${count.toLocaleString('ru-RU')}</strong><span>${title}</span>`;
+    return href ? `<a class="stat" href="${href}">${content}</a>` : `<div class="stat">${content}</div>`;
+  }).join('');
+  $('stats').querySelector('a').onclick = $('peopleNav').onclick;
+  if(db.preview||!db.items.length){$('notice').hidden=false;$('notice').innerHTML='<strong>Предварительная версия.</strong> '+(db.items.length?'Загружен только небольшой проверяемый образец из таблицы. ':'База ещё не импортирована. ')+'Полная база появится после сборки с исходным Excel.'}}
 const layouts = ['list', 'grid', 'text'];
 function preference(key, fallback) {
   try { return localStorage.getItem(key) ?? fallback } catch { return fallback }
@@ -257,10 +293,11 @@ const views = {items: layoutPreference('items', 'list'), videos: layoutPreferenc
 let groupEnabled = preference('rama-group', '0') === '1';
 let groupedResults;
 const closedGroups = new Set();
-const plural = new Intl.PluralRules('ru');
+function countNoun(n,one,few,many) {
+  return {one,few,many}[plural.select(n)] || many;
+}
 function quantity(n, one, few, many) {
-  const word = {one, few, many}[plural.select(n)] || many;
-  return n.toLocaleString('ru-RU') + ' ' + word;
+  return n.toLocaleString('ru-RU') + ' ' + countNoun(n,one,few,many);
 }
 function thumbnail(video) {
   return `<span class="preview" aria-hidden="true"><img width="160" height="90" loading="lazy" alt="" src="https://i.ytimg.com/vi/${encodeURIComponent(video)}/mqdefault.jpg" onerror="this.hidden=true"></span>`;
@@ -274,12 +311,7 @@ function keywordButton(item,k) {
     ? `<button data-event-place="${safe(city)}" aria-pressed="${archive.selected.has(city)}">${hl(k)}</button>`
     : `<button data-query="${safe(k)}" title="Поиск по метке">${hl(k)}</button>`;
 }
-const favoriteLabel = saved => saved ? 'Убрать из избранного' : 'Добавить в избранное';
-function favoriteButton(id) {
-  const saved = bookmarks.has(id);
-  const label=favoriteLabel(saved);
-  return `<button type="button" class="bookmark" aria-pressed="${saved}" aria-label="${label}" title="${label}" data-bookmark="${safe(id)}"><span aria-hidden="true" class="favorite-star"></span>Избранное</button>`;
-}
+const favoriteButton = RamaFavorites.button;
 function videoCard(item) {
   const id = safe(item.id), video = item.v;
   const count = (chapters.get(video.id) || []).filter(row => row.type !== 'service').length;
@@ -304,7 +336,7 @@ function recordContent(id) {
     ${(video.descriptions||[]).map(d=>`<p>${hl(d)}</p>`).join('')}
     ${cats.size ? '<h4>Темы</h4><div class="tags">'+[...cats].map(c=>`<button data-cat="${safe(c)}">${safe(catMap.get(c)?.name)}</button>`).join('')+'</div>' : ''}
     ${words.size ? '<h4>Ключевые слова</h4><div class="tags">'+[...words].map(k=>`<button data-query="${safe(k)}">${hl(k)}</button>`).join('')+'</div>' : ''}
-    ${items.length ? '<h4>Видеофрагменты выпуска</h4>'+items.map(i=>`<div class="chapter"><button data-open="${safe(i.id)}">${i.seconds==null?'Смотреть':timestamp(i.seconds)}</button><span>${hl(i.title)}</span></div>`).join('') : ''}
+    ${items.length ? '<h4>Видеофрагменты выпуска</h4>'+items.map(i=>`<div class="chapter"><button data-open="${safe(i.id)}">${i.seconds==null?'Смотреть':timestamp(i.seconds)}</button><span>${hl(i.title)}</span>${favoriteButton(i.id)}</div>`).join('') : ''}
     ${links.length ? '<h4>Дополнительные источники</h4>'+links.map(r=>`<p><a target="_blank" rel="noopener noreferrer" href="${safe(linkURL(r.url))}">${safe(r.text||r.url)} ↗</a></p>`).join('') : ''}
     ${collapseControl}
   </div>`;
@@ -543,6 +575,7 @@ function render(navigate=false){
   $('peopleDirectory').hidden=!directoryOpen;
   $('catalogPage').hidden=directoryOpen;
   if(directoryOpen){
+    displayPeople(history.state?.letter);
     $('peopleNav').setAttribute('aria-current','page');
     return;
   }
@@ -551,7 +584,7 @@ function render(navigate=false){
   const ts=tokens($('search').value),kind=$('kind').value,sort=$('sort').value;
   const full = videoResults();
   let pool = full ? videoIndex : index;
-  if (savedOnly) pool = [...index,...videoIndex].filter(i=>bookmarks.has(i.id));
+  if (savedOnly) pool = [...index,...videoIndex].filter(i=>RamaFavorites.ids.has(i.id));
   function matches(i) {
     return (!source || i.video===source)
       && (!selectedPerson || (i.id.startsWith('video:') ? selectedPerson.videos.has(i.video) : selectedPerson.items.has(i.id)))
@@ -571,7 +604,7 @@ function render(navigate=false){
       sortedByEvent = eventOrder;
     } else list = archive.filter(list);
   }
-  if(!sortedByEvent && !(archive.enabled && !full && archive.sortRows(list,sort)))list.sort((a,b)=>sort==='old'?String(a.i.v.date).localeCompare(String(b.i.v.date))||((a.i.seconds??0)-(b.i.seconds??0)):sort==='new'?String(b.i.v.date).localeCompare(String(a.i.v.date))||((a.i.seconds??0)-(b.i.seconds??0)):b.s-a.s||String(b.i.v.date).localeCompare(String(a.i.v.date))||((a.i.seconds??0)-(b.i.seconds??0)));last=list.map(x=>x.i);$('heading').textContent=savedOnly?'Избранное':source?vidMap.get(source).title:person?person:category?catMap.get(category)?.name:section?db.sections.find(s=>s.id===section)?.name:full?'Все видео':'Все видеофрагменты';$('count').textContent=`Найдено: ${last.length.toLocaleString('ru-RU')}`;$('modeLabel').textContent=savedOnly?'ЛИЧНАЯ КОЛЛЕКЦИЯ':mode==='videos'?'ВИДЕО':'КАТАЛОГ';groupedResults=undefined;paintResults();$('fragments').classList.toggle('active',!savedOnly&&mode==='items');$('videos').classList.toggle('active',!savedOnly&&mode==='videos');$('kind').disabled=mode==='videos'||savedOnly;$('scope').disabled=mode==='videos';$('savedCount').textContent=bookmarks.size?'('+bookmarks.size+')':'';filterChips();const p=new URLSearchParams();archive.write(p);if(source)p.set('source',source);if(person)p.set('person',people.get(person).id);if(savedOnly)p.set('saved','1');if($('search').value)p.set('q',$('search').value);if(category)p.set('cat',category);if(section)p.set('section',section);if(mode==='videos')p.set('mode',mode);if(kind!=='all'&&mode==='items')p.set('kind',kind);if(sort!=='relevance')p.set('sort',sort);if($('scope').value==='context')p.set('scope','context');const hash=p.size?'#'+p:'';
+  if(!sortedByEvent && !(archive.enabled && !full && archive.sortRows(list,sort)))list.sort((a,b)=>sort==='old'?String(a.i.v.date).localeCompare(String(b.i.v.date))||((a.i.seconds??0)-(b.i.seconds??0)):sort==='new'?String(b.i.v.date).localeCompare(String(a.i.v.date))||((a.i.seconds??0)-(b.i.seconds??0)):b.s-a.s||String(b.i.v.date).localeCompare(String(a.i.v.date))||((a.i.seconds??0)-(b.i.seconds??0)));last=list.map(x=>x.i);$('heading').textContent=savedOnly?'Избранное':source?vidMap.get(source).title:person?person:category?catMap.get(category)?.name:section?db.sections.find(s=>s.id===section)?.name:full?'Все видео':'Все видеофрагменты';$('count').textContent=`Найдено: ${last.length.toLocaleString('ru-RU')}`;$('modeLabel').textContent=savedOnly?'ЛИЧНАЯ КОЛЛЕКЦИЯ':mode==='videos'?'ВИДЕО':'КАТАЛОГ';groupedResults=undefined;paintResults();$('fragments').classList.toggle('active',!savedOnly&&mode==='items');$('videos').classList.toggle('active',!savedOnly&&mode==='videos');$('kind').disabled=mode==='videos'||savedOnly;$('scope').disabled=mode==='videos';$('savedCount').textContent=RamaFavorites.ids.size?'('+RamaFavorites.ids.size+')':'';filterChips();const p=new URLSearchParams();archive.write(p);if(source)p.set('source',source);if(person)p.set('person',people.get(person).id);if(savedOnly)p.set('saved','1');if($('search').value)p.set('q',$('search').value);if(category)p.set('cat',category);if(section)p.set('section',section);if(mode==='videos')p.set('mode',mode);if(kind!=='all'&&mode==='items')p.set('kind',kind);if(sort!=='relevance')p.set('sort',sort);if($('scope').value==='context')p.set('scope','context');const hash=p.size?'#'+p:'';
 if(location.hash!==hash){
   const method=navigate===true?'pushState':'replaceState';
   try{history[method](null,'',location.pathname+location.search+hash)}catch{}
@@ -607,16 +640,7 @@ function refreshFavorites() {
     }
     if (window.scrollY !== previousY) window.scrollTo({top:previousY,behavior:'instant'});
   }
-  {
-    for (const button of document.querySelectorAll('[data-bookmark]')) {
-      const saved = bookmarks.has(button.dataset.bookmark);
-      if (button.getAttribute('aria-pressed') === String(saved)) continue;
-      button.setAttribute('aria-pressed',String(saved));
-      button.title = favoriteLabel(saved);
-      button.setAttribute('aria-label',button.title);
-    }
-    $('savedCount').textContent = bookmarks.size ? '('+bookmarks.size+')' : '';
-  }
+  $('savedCount').textContent = RamaFavorites.ids.size ? '('+RamaFavorites.ids.size+')' : '';
 }
 let toastTimer, removedFavorite;
 function hideFavoriteToast() {
@@ -624,27 +648,20 @@ function hideFavoriteToast() {
   $('favoriteToast').hidden = true;
   removedFavorite = null;
 }
-function setFavorite(id, saved) {
-  if (saved) bookmarks.add(id);
-  else bookmarks.delete(id);
-  try { localStorage.setItem(favoriteKey,JSON.stringify([...bookmarks])) } catch {}
+window.addEventListener('rama-favorites-change', event => {
   refreshFavorites();
+  if (!event.detail) { hideFavoriteToast(); return }
+  const {id,saved} = event.detail;
   clearTimeout(toastTimer);
   removedFavorite = saved ? null : id;
   $('favoriteToast').hidden = false;
   $('favoriteMessage').textContent = saved ? 'Материал добавлен в избранное' : 'Материал удалён из избранного';
   $('undoFavorite').hidden = saved;
   toastTimer = setTimeout(hideFavoriteToast,8000);
-}
-$('undoFavorite').onclick = () => {
-  if (removedFavorite) setFavorite(removedFavorite,true);
-};
-window.addEventListener('storage',event=>{
-  if (event.key !== favoriteKey && event.key !== null) return;
-  bookmarks = readFavorites();
-  hideFavoriteToast();
-  refreshFavorites();
 });
+$('undoFavorite').onclick = () => {
+  if (removedFavorite) RamaFavorites.set(removedFavorite,true);
+};
 function closeDetail() {
   $('detail').close();
   if(detailOrigin?.hash===location.hash) {
@@ -655,7 +672,7 @@ function closeDetail() {
   }
 }
 $('detail').addEventListener('cancel',e=>{e.preventDefault();closeDetail()});
-$('close').onclick=closeDetail;$('detail').addEventListener('close',()=>$('detailContent').innerHTML='');document.addEventListener('click',e=>{const place=e.target.closest('[data-event-place]');if(place){if($('detail').open)$('detail').close();archive.toggleCity(place.dataset.eventPlace);return}const b=e.target.closest('[data-cat],[data-section-select],[data-open],[data-bookmark],[data-query],[data-clear-filters]');if(!b)return;if(b.dataset.clearFilters!==undefined){clearInPlace();return}if(b.dataset.cat!==undefined){setCategory(b.dataset.cat);return}if(b.dataset.sectionSelect!==undefined){setSection(b.dataset.sectionSelect);return}if(b.dataset.open)openItem(b.dataset.open);if(b.dataset.bookmark){const id=b.dataset.bookmark;setFavorite(id,!bookmarks.has(id));return}if(b.dataset.query){if($('detail').open)$('detail').close();clearFilters();$('search').value=b.dataset.query.includes(' ')?'"'+b.dataset.query+'"':b.dataset.query;category='';section='';mode='items';categories();render(true);jumpResults()}});
+$('close').onclick=closeDetail;$('detail').addEventListener('close',()=>$('detailContent').innerHTML='');document.addEventListener('click',e=>{const place=e.target.closest('[data-event-place]');if(place){if($('detail').open)$('detail').close();archive.toggleCity(place.dataset.eventPlace);return}const b=e.target.closest('[data-cat],[data-section-select],[data-open],[data-query],[data-clear-filters]');if(!b)return;if(b.dataset.clearFilters!==undefined){clearInPlace();return}if(b.dataset.cat!==undefined){setCategory(b.dataset.cat);return}if(b.dataset.sectionSelect!==undefined){setSection(b.dataset.sectionSelect);return}if(b.dataset.open)openItem(b.dataset.open);if(b.dataset.query){if($('detail').open)$('detail').close();clearFilters();$('search').value=b.dataset.query.includes(' ')?'"'+b.dataset.query+'"':b.dataset.query;category='';section='';mode='items';categories();render(true);jumpResults()}});
 $('quick').onclick = e => {
   const link = e.target.closest('a');
   if (!link || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;

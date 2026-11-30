@@ -25,3 +25,10 @@
 .share-dialog h2{margin:0;font-size:1.35rem}
 .share-dialog input{width:100%;padding:.6rem;font:inherit;margin:.3rem 0 .75rem}
 .share-dialog [hidden]{display:none!important}
+
+.seo-page [data-favorite-slot] .bookmark{min-width:44px;min-height:44px;gap:5px;justify-content:center;padding:4px 8px;font-size:13px;border:0;background:transparent;color:var(--muted)}
+.seo-page .favorite-star::before{content:"☆";font-size:16px}
+.seo-page [data-favorite-slot] .bookmark[aria-pressed=true]{color:var(--gold)}
+.seo-page .bookmark[aria-pressed=true] .favorite-star::before{content:"★";color:var(--gold)}
+@media(max-width:520px){.seo-page [data-favorite-slot] .bookmark{font-size:0;gap:0}}
+.seo-page li:has(> [data-favorite-slot]){display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:.5rem}

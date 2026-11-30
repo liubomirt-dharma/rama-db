@@ -170,12 +170,13 @@ def build(out, fetch=False):
         meta = metadata(path, title, description, graph if index else [], image,
                         "video.other" if watch else "website", index)
         nav = " / ".join(link(p,t) for p,t in crumbs[:-1])
+        stars = f'<script defer src="{PATH}assets/favorites.js"></script>' if 'data-favorite-slot' in body else ''
         html = f"""<!doctype html>
 <html lang="ru" class="seo"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 {meta}
 <link rel="stylesheet" href="{PATH}assets/seo.css">
 <script>try{{document.documentElement.classList.toggle('light',localStorage.getItem('rama-theme')==='light')}}catch{{}}</script>
-<script defer src="{PATH}assets/share.js"></script></head><body class="seo-page">{MARK}
+<script defer src="{PATH}assets/share.js"></script>{stars}</head><body class="seo-page">{MARK}
 <header>{link("", SITE)} {link("videos/", "Все видео")} {link("topics/", "Темы")}</header>
 <main><nav aria-label="Путь к странице">{nav}</nav><h1>{escape(heading)}</h1>{body}</main>
 <footer>{link("", "Поиск по видеотеке")}</footer></body></html>"""
@@ -208,6 +209,9 @@ def build(out, fetch=False):
     page("topics/", "Тематические разделы", "Тематический указатель · " + SITE,
          "Разделы видеотеки о варнашраме, сознании Кришны, шастрах и современных общественных вопросах.",
          listing(link(p,t) for p,t in section_entries), entity=item_list(section_entries))
+
+    def favorite_slot(row):
+        return f'<span data-favorite-slot="{escape(row["id"])}"></span>'
 
     duplicates = Counter(v["title"] for v in videos.values())
     for vid, v in videos.items():
@@ -247,12 +251,12 @@ def build(out, fetch=False):
         for n,row in enumerate(items):
             name,sec = row["title"],row["seconds"]
             if sec is None:
-                body.append(f'<li id="{row["id"]}">{escape(name)}</li>')
+                body.append(f'<li id="{row["id"]}"><span>{escape(name)}</span> {favorite_slot(row)}</li>')
                 continue
             moment = path + f'?t={sec}'
-            body.append(f'<li id="{row["id"]}" data-seconds="{sec}"><a class="time-link" href="{PATH+moment}">{timestamp(sec)}</a> '
+            body.append(f'<li id="{row["id"]}" data-seconds="{sec}"><span><a class="time-link" href="{PATH+moment}">{timestamp(sec)}</a> '
                         f'<span class="chapter-name">{escape(name)}</span> · <a class="youtube-time" href="{yt}&amp;t={sec}s">YouTube</a> '
-                        f'{share(moment,name)}</li>')
+                        f'{share(moment,name)}</span> {favorite_slot(row)}</li>')
             if n+1 < len(dated) and row["type"]!="service" and dated[n+1]["seconds"]>sec:
                 clips.append({"@type":"Clip","name":name,"startOffset":sec,"endOffset":dated[n+1]["seconds"],"url":BASE+moment})
         if clips:
@@ -293,7 +297,7 @@ def build(out, fetch=False):
             def chapter(row):
                 sec = row["seconds"]
                 return link(vp+(f"?t={sec}" if sec is not None else "#"+row["id"]),
-                            (timestamp(sec)+" · " if sec is not None else "")+row["title"])
+                            (timestamp(sec)+" · " if sec is not None else "")+row["title"]) + " " + favorite_slot(row)
             body.append(listing(chapter(row) for row in sorted(groups[v["id"]],key=lambda r:r["seconds"] or 0)))
         image = COVER
         if path.startswith("seminars/"):
