@@ -260,13 +260,25 @@ a.stat:focus-visible,a.stat:hover span {color:var(--gold);text-decoration:underl
 #indexMenu a,.drawer-indexes a {display:flex;align-items:center;min-height:44px;padding:5px 10px}
 #indexMenu a:hover {background:var(--hover)}
 .drawer-indexes {display:grid;gap:0;border-bottom:1px solid var(--line)}
-.index-access {margin:0 0 22px;scroll-margin-top:calc(var(--header-height) + 52px)}
-.index-access h2 {font-size:16px;margin:0 0 8px}
-.index-access>div {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 18px}
-.index-access a,.drawer-indexes a {min-width:0;overflow-wrap:anywhere}
-.index-access a {position:relative;display:grid;gap:1px;min-height:44px;padding:5px 26px 5px 12px;border-left:2px solid var(--line)}
-.index-access a::after {content:"→";position:absolute;right:6px;top:8px;color:var(--gold)}
-.index-access a:hover {border-color:var(--gold)}
-.index-access span {font-size:14px;color:var(--muted)}
+.index-access {flex:none;margin-left:auto;scroll-margin-top:calc(var(--header-height) + 52px);font-size:14px}
+.index-access summary {font-weight:600}
+.index-access nav {display:grid}
+.index-access a {color:var(--muted);text-decoration:none}
+.index-access a:hover,.result h3 a:hover,.chapter-name:hover {text-decoration:underline;color:var(--gold)}
+a.stat {min-height:44px;padding:4px;border-radius:5px}
+a.stat:hover,a.stat:active {background:var(--hover)}
+.result .actions a.stamp,.chapter .time-link,.chapter .chapter-name {display:inline-flex;align-items:center;min-height:44px}
+.chapter-name,.result h3 a {color:inherit;text-decoration:none;overflow-wrap:anywhere}
+#detail .chapter {grid-template-columns:auto minmax(0,1fr) auto auto}
+@media(min-width:1024px){.index-access summary span {display:none}}
+@media(max-width:1023px){
+  .toolbar {flex-wrap:wrap}
+  .index-access {order:2;flex-basis:100%;margin:0}
+  .index-access summary,.index-access a {min-height:44px;padding:8px 0}
+}
+@media(max-width:580px){
+  #detail .chapter {grid-template-columns:auto minmax(0,1fr) auto}
+  #detail .chapter .external {grid-column:2;grid-row:auto;font-size:13px}
+  #detail .chapter .bookmark {grid-column:3;grid-row:1 / span 2}
+}
 @media(max-width:1023px),(max-height:500px) and (pointer:coarse){#indexMenu{display:none}}
-@media(max-width:580px){.index-access>div{grid-template-columns:1fr}}

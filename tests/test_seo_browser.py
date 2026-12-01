@@ -81,7 +81,7 @@ class SeoBrowser(unittest.TestCase):
         dialog = p.locator(".share-dialog")
         expect(dialog.locator("input")).to_have_value(self.base+"topics/shelling/")
         p.keyboard.press("Escape")
-        first = p.locator("#results button.stamp").first
+        first = p.locator("#results .result:has(.stamp) .primary").first
         key = first.get_attribute("data-open")
         row = p.evaluate("id => RAMA_DB.items.find(i=>i.id===id)",key)
         first.click()

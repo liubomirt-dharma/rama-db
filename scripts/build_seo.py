@@ -324,7 +324,7 @@ def build(out, fetch=False):
                 continue
             moment = path + f'?t={sec}'
             body.append(f'<li id="{row["id"]}" data-seconds="{sec}"><a class="time-link" href="{PATH+moment}">{timestamp(sec)}</a> '
-                        f'<span class="chapter-name">{escape(name)}</span><a class="youtube-time" href="{yt}&amp;t={sec}s">YouTube</a> '
+                        f'<a class="chapter-name" href="{PATH+moment}">{escape(name)}</a><a class="youtube-time" href="{yt}&amp;t={sec}s">YouTube</a> '
                         f'{favorite_slot(row)}</li>')
             if n+1 < len(dated) and row["type"]!="service" and dated[n+1]["seconds"]>sec:
                 clips.append({"@type":"Clip","name":name,"startOffset":sec,"endOffset":dated[n+1]["seconds"],"url":BASE+moment})

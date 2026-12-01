@@ -105,8 +105,8 @@ function focusRoutedView(){
     (link || $('peopleTitle')).focus({preventScroll:true});
     window.scrollTo({top:state?.directoryY || 0,behavior:'instant'});
   }
-  else if(person || source || category || section){jumpResults();$('heading').focus({preventScroll:true})}
-  if (indexAccess) { $('indexes').scrollIntoView(); $('indexes').querySelector('a').focus({preventScroll:true}); indexAccess=false; }
+  else if(person || source || category || section || mode==='videos' || $('kind').value==='fragment'){jumpResults();$('heading').focus({preventScroll:true})}
+  if (indexAccess) { $('indexes').open=true; $('indexes').scrollIntoView(); $('indexes').querySelector('a').focus({preventScroll:true}); indexAccess=false; }
   if (linkedChapter) { openItem(linkedChapter); linkedChapter=''; }
 }
 let pendingDirectoryReturn;
@@ -173,22 +173,34 @@ const videoCounts=new Map(db.categories.map(c=>[c.id,videoIndex.filter(i=>i.cats
 const videoSectionCounts=new Map(db.sections.map(s=>[s.id,videoIndex.filter(i=>inSection(i,s.id)).length]));
 // The same scroll container lives in the rail and in the modal drawer.
 const panel = $('categoryPanel');
-let storedNav = {};
-try { storedNav = JSON.parse(sessionStorage.getItem('rama-navigation')) || {} } catch {}
-const initialPanelTop = Number(storedNav.top) || 0;
-let panelTop = initialPanelTop;
-const openBranches = new Set(Array.isArray(storedNav.open) ? storedNav.open : ['section:war']);
+const returning = performance.getEntriesByType('navigation')[0]?.type === 'back_forward';
+const storedNav = returning ? history.state?.catalog : null;
+let panelTop = storedNav?.top || 0;
+const openBranches = new Set(storedNav?.open || []);
+let departureLink;
 function saveNavigation() {
-  try { sessionStorage.setItem('rama-navigation', JSON.stringify({top:panelTop, open:[...openBranches]})) } catch {}
+  rememberBranches();
+  const catalog = {
+    top:panel.clientHeight ? panel.scrollTop : panelTop, open:[...openBranches],
+    limit, expanded:[...expandedVideos], closed:[...closedGroups], y:window.scrollY,
+    link:departureLink, modal:$('detail').open ? {id:detailOrigin.id, top:$('detail').scrollTop} : null
+  };
+  history.replaceState({...history.state, catalog}, '');
 }
 panel.addEventListener('scroll', () => {
   if (panel.clientHeight) panelTop = panel.scrollTop;
 }, {passive:true});
-window.addEventListener('pagehide', () => {
-  if (panel.clientHeight) panelTop = panel.scrollTop;
-  rememberBranches();
-  saveNavigation();
+document.addEventListener('click', event => {
+  const link=event.target.closest('a[href]');
+  if (!link || link.target==='_blank' || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+  if (link.origin===location.origin && link.pathname!==location.pathname) {
+    const region = link.closest('#detail, #results, #indexes, #stats');
+    departureLink = region && {region:region.id, href:link.getAttribute('href'), className:link.className,
+      offset:link.getBoundingClientRect().top};
+    saveNavigation();
+  }
 });
+window.addEventListener('pagehide',saveNavigation);
 function rememberBranches() {
   for (const branch of panel.querySelectorAll('details')) {
     if (branch.open) openBranches.add(branch.dataset.branch);
@@ -210,7 +222,7 @@ function revealTopic(restore=false) {
 const availableTopics = db.categories.filter(c=>c.active!==false && counts.get(c.id));
 function topicButton(row, isSection=false) {
   const attr = isSection ? 'data-section-select' : 'data-cat';
-  const label = isSection ? 'Все видеофрагменты раздела' : row.name;
+  const label = isSection ? 'Все записи раздела' : row.name;
   return `<button class="cat ${isSection?'sectionlink':row.parent?'child':''}" ${attr}="${safe(row.id)}"><span>${safe(label)}</span><small></small></button>`;
 }
 function branch(row, isSection=false) {
@@ -272,16 +284,19 @@ function setSection(s){clearForTopic();category='';section=s;categories();render
 function stats() {
   const fragments = new Set(index.filter(i => i.type === 'fragment').map(i => i.id)).size;
   const entries = [
-    [vidMap.size, 'Видео'],
-    [fragments, countNoun(fragments, 'Видеофрагмент', 'Видеофрагмента', 'Видеофрагментов')],
-    [db.categories.filter(c => counts.get(c.id)).length, 'Тематические категории'],
+    [vidMap.size, 'Видео', '#mode=videos&sort=new'],
+    [fragments, countNoun(fragments, 'Видеофрагмент', 'Видеофрагмента', 'Видеофрагментов'), '#kind=fragment'],
+    [availableTopics.length, countNoun(availableTopics.length, 'Тематическая категория', 'Тематические категории', 'Тематических категорий'), 'topics/'],
     [publicPeople.length, countNoun(publicPeople.length, 'Личность', 'Личности', 'Личностей'), '#directory=people']
   ];
   $('stats').innerHTML = entries.map(([count, title, href]) => {
     const content = `<strong>${count.toLocaleString('ru-RU')}</strong><span>${title}</span>`;
-    return href ? `<a class="stat" href="${href}">${content}</a>` : `<div class="stat">${content}</div>`;
+    return `<a class="stat" href="${href}">${content}</a>`;
   }).join('');
-  $('stats').querySelector('a').onclick = $('peopleNav').onclick;
+  $('stats').querySelector('[href="#directory=people"]').onclick = $('peopleNav').onclick;
+  $('stats').addEventListener('click', e=>{
+    if (e.target.closest('a')?.hash === location.hash && location.hash && !directoryOpen) jumpResults();
+  });
   if(db.preview||!db.items.length){$('notice').hidden=false;$('notice').innerHTML='<strong>Предварительная версия.</strong> '+(db.items.length?'Загружен только небольшой проверяемый образец из таблицы. ':'База ещё не импортирована. ')+'Полная база появится после сборки с исходным Excel.'}}
 const layouts = ['list', 'grid', 'text'];
 function preference(key, fallback) {
@@ -319,16 +334,25 @@ function keywordButton(item,k) {
 const favoriteButton = RamaFavorites.button;
 function videoCard(item) {
   const id = safe(item.id), video = item.v;
-  const count = (chapters.get(video.id) || []).filter(row => row.type !== 'service').length;
+  const records = (chapters.get(video.id) || []).filter(row => row.type !== 'service');
   return `<article class="result video-record">
     <h3><a href="video/${encodeURIComponent(video.id)}/">${hl(video.title)}</a></h3>
     ${views[layoutTab()] === 'text' ? '' : `<button class="thumb-link" data-open="${id}" aria-label="Смотреть полное видео">${thumbnail(video.id)}</button>`}
-    <div class="meta">${safe(video.date)} ${count ? ` · <a href="#source=${encodeURIComponent(video.id)}">${quantity(count,'видеофрагмент','видеофрагмента','видеофрагментов')}</a>` : ''}</div>
+    <div class="meta">${safe(video.date)} ${records.length ? ` · <a href="#source=${encodeURIComponent(video.id)}">${recordQuantity(records)}</a>` : ''}</div>
     <div class="actions"><button class="primary" data-open="${id}">▷ Смотреть</button>
     ${youtubeLink(video.id)}
     ${favoriteButton(item.id)}</div>
     <details class="record-info" data-record="${safe(video.id)}" ${expandedVideos.has(video.id)?'open':''}>
     <summary>О выпуске и тайм-коды</summary></details></article>`;
+}
+function recordQuantity(rows) {
+  return rows.every(row=>row.type==='fragment')
+    ? quantity(rows.length,'видеофрагмент','видеофрагмента','видеофрагментов')
+    : quantity(rows.length,'запись','записи','записей');
+}
+function chapterLinks(item) {
+  const href=safe(videoSharePath(item));
+  return `<a class="time-link" href="${href}">${timestamp(item.seconds)||'Смотреть'}</a><a class="chapter-name" href="${href}">${hl(item.title)}</a>`;
 }
 const collapseControl = '<button type="button" class="collapse-record"><span aria-hidden="true">⌃</span> Свернуть</button>';
 function recordContent(id) {
@@ -341,7 +365,7 @@ function recordContent(id) {
     ${(video.descriptions||[]).map(d=>`<p>${hl(d)}</p>`).join('')}
     ${cats.size ? '<h4>Темы</h4><div class="tags">'+[...cats].map(c=>`<button data-cat="${safe(c)}">${safe(catMap.get(c)?.name)}</button>`).join('')+'</div>' : ''}
     ${words.size ? '<h4>Ключевые слова</h4><div class="tags">'+[...words].map(k=>`<button data-query="${safe(k)}">${hl(k)}</button>`).join('')+'</div>' : ''}
-    ${items.length ? '<h4>Видеофрагменты выпуска</h4>'+items.map(i=>`<div class="chapter"><button data-open="${safe(i.id)}">${i.seconds==null?'Смотреть':timestamp(i.seconds)}</button><span>${hl(i.title)}</span>${favoriteButton(i.id)}</div>`).join('') : ''}
+    ${items.length ? '<h4>Записи выпуска</h4>'+items.map(i=>`<div class="chapter">${chapterLinks(i)}${favoriteButton(i.id)}</div>`).join('') : ''}
     ${links.length ? '<h4>Дополнительные источники</h4>'+links.map(r=>`<p><a target="_blank" rel="noopener noreferrer" href="${safe(linkURL(r.url))}">${safe(r.text||r.url)} ↗</a></p>`).join('') : ''}
     ${collapseControl}
   </div>`;
@@ -360,10 +384,10 @@ function card(i, nested=false) {
   const description = i.description || context || ((i.type === 'video' || i.type === 'overview') && video.descriptions?.[0]);
   const source = !nested && video.title !== i.title ? hl(video.title) : '';
   const singleton = (archive.enabled ? archive.group==='video' : groupEnabled) && mode === 'items' && !nested;
-  const info = !nested ? [source, archive.enabled && video.date ? 'Опубликовано: '+safe(video.date) : safe(video.date), singleton && '1 видеофрагмент'].filter(Boolean).join(' · ') : '';
+  const info = !nested ? [source, archive.enabled && video.date ? 'Опубликовано: '+safe(video.date) : safe(video.date), singleton && recordQuantity([i])].filter(Boolean).join(' · ') : '';
   const event = archive.enabled && archive.meta(i.id);
   return `<article class="result">
-    <h3>${eventTitle(i)}</h3>
+    <h3><a href="${safe(videoSharePath(i))}">${eventTitle(i)}</a></h3>
     ${event?.inferred ? `<div class="event-date">${safe(eventLabel(event.spec))} · предположительный год по публикации видео</div>` : ''}
     ${event?.evidence ? `<div class="event-date">События: ${safe(eventLabel(event.spec))} · <button class="external" data-open="${safe(event.evidence[1])}" title="${safe(event.evidence[2])}">Источник даты</button></div>` : ''}
     ${showImage ? `<button class="thumb-link" data-open="${id}" aria-label="Открыть видео">${thumbnail(i.video)}</button>` : ''}
@@ -371,7 +395,7 @@ function card(i, nested=false) {
     ${tags.length ? `<div class="tags">${tags.join('')}</div>` : ''}
     ${info ? `<div class="meta">${info}</div>` : ''}
     <div class="actions">
-      ${i.seconds != null ? `<button class="stamp" data-open="${id}" aria-label="Открыть с ${timestamp(i.seconds)}">${timestamp(i.seconds)}</button>` : `<span class="meta-type">${safe(typeName[i.type])}</span>`}
+      ${i.seconds != null ? `<a class="stamp" href="${safe(videoSharePath(i))}" aria-label="Открыть с ${timestamp(i.seconds)}">${timestamp(i.seconds)}</a>` : `<span class="meta-type">${safe(typeName[i.type])}</span>`}
       <button class="primary" data-open="${id}">▷ Смотреть</button>
       ${youtubeLink(i.video, singleton ? null : i.seconds)}
       ${favoriteButton(i.id)}
@@ -395,14 +419,14 @@ function eventTitle(item) {
 }
 function archiveGroupCard(row) {
   return `<details class="video-group" data-video="${safe(row.key)}" ${closedGroups.has(row.key)?'':'open'}>
-    <summary><span><strong>${safe(row.label)}</strong><small>${quantity(row.items.length,'видеофрагмент','видеофрагмента','видеофрагментов')}</small></span></summary>
+    <summary><span><strong>${safe(row.label)}</strong><small>${recordQuantity(row.items)}</small></span></summary>
     <div class="group-items">${row.items.map(i=>card(i)).join('')}</div>${collapseControl}</details>`;
 }
 function groupCard(items) {
   if (items.length === 1) return card(items[0]);
   const video = items[0].v;
   return `<details class="video-group" data-video="${safe(video.id)}" ${closedGroups.has(video.id) ? '' : 'open'}>
-    <summary><span><strong>${hl(video.title)}</strong><small>${archive.enabled?'Опубликовано: ':''}${safe(video.date)} · ${quantity(items.length,'видеофрагмент','видеофрагмента','видеофрагментов')}</small></span>
+    <summary><span><strong>${hl(video.title)}</strong><small>${archive.enabled?'Опубликовано: ':''}${safe(video.date)} · ${recordQuantity(items)}</small></span>
     ${views[layoutTab()] === 'text' ? '' : thumbnail(video.id)}</summary>
     <div class="group-source">${youtubeLink(video.id)}</div>
     <div class="group-items">${items.map(i => card(i,true)).join('')}</div>${collapseControl}</details>`;
@@ -458,7 +482,7 @@ function paintResults(append=false) {
   const visible = grouped ? Math.ceil(limit / 4) : limit;
   $('groupTools').hidden = videoResults() ? !rows.length : !grouped || !(eventGroups ? rows.length : rows.some(g => g.length > 1));
   $('count').textContent = grouping==='video'
-    ? `Найдено: ${quantity(last.length,'видеофрагмент','видеофрагмента','видеофрагментов')} · ${rows.length} видео`
+    ? `Найдено: ${recordQuantity(last)} · ${rows.length} видео`
     : `Найдено: ${last.length.toLocaleString('ru-RU')}`;
   const start = append ? results.childElementCount : 0;
   const html = rows.slice(start,visible).map(row => eventGroups ? archiveGroupCard(row) : grouped ? groupCard(row) : row.id.startsWith('video:') ? videoCard(row) : card(row)).join('');
@@ -609,12 +633,16 @@ function render(navigate=false){
       sortedByEvent = eventOrder;
     } else list = archive.filter(list);
   }
-  if(!sortedByEvent && !(archive.enabled && !full && archive.sortRows(list,sort)))list.sort((a,b)=>sort==='old'?String(a.i.v.date).localeCompare(String(b.i.v.date))||((a.i.seconds??0)-(b.i.seconds??0)):sort==='new'?String(b.i.v.date).localeCompare(String(a.i.v.date))||((a.i.seconds??0)-(b.i.seconds??0)):b.s-a.s||String(b.i.v.date).localeCompare(String(a.i.v.date))||((a.i.seconds??0)-(b.i.seconds??0)));last=list.map(x=>x.i);$('heading').textContent=savedOnly?'Избранное':source?vidMap.get(source).title:person?person:category?catMap.get(category)?.name:section?db.sections.find(s=>s.id===section)?.name:full?'Все видео':'Все видеофрагменты';$('count').textContent=`Найдено: ${last.length.toLocaleString('ru-RU')}`;$('modeLabel').textContent=savedOnly?'ЛИЧНАЯ КОЛЛЕКЦИЯ':mode==='videos'?'ВИДЕО':'КАТАЛОГ';groupedResults=undefined;paintResults();$('fragments').classList.toggle('active',!savedOnly&&mode==='items');$('videos').classList.toggle('active',!savedOnly&&mode==='videos');$('kind').disabled=mode==='videos'||savedOnly;$('scope').disabled=mode==='videos';$('savedCount').textContent=RamaFavorites.ids.size?'('+RamaFavorites.ids.size+')':'';filterChips();const p=new URLSearchParams();archive.write(p);if(source)p.set('source',source);if(person)p.set('person',people.get(person).id);if(savedOnly)p.set('saved','1');if($('search').value)p.set('q',$('search').value);if(category)p.set('cat',category);if(section)p.set('section',section);if(mode==='videos')p.set('mode',mode);if(kind!=='all'&&mode==='items')p.set('kind',kind);if(sort!=='relevance')p.set('sort',sort);if($('scope').value==='context')p.set('scope','context');const hash=p.size?'#'+p:'';
+  if(!sortedByEvent && !(archive.enabled && !full && archive.sortRows(list,sort)))list.sort((a,b)=>sort==='old'?String(a.i.v.date).localeCompare(String(b.i.v.date))||((a.i.seconds??0)-(b.i.seconds??0)):sort==='new'?String(b.i.v.date).localeCompare(String(a.i.v.date))||((a.i.seconds??0)-(b.i.seconds??0)):b.s-a.s||String(b.i.v.date).localeCompare(String(a.i.v.date))||((a.i.seconds??0)-(b.i.seconds??0)));last=list.map(x=>x.i);$('heading').textContent=savedOnly?'Избранное':source?vidMap.get(source).title:person?person:category?catMap.get(category)?.name:section?db.sections.find(s=>s.id===section)?.name:full?'Все видео':kind==='fragment'?'Все видеофрагменты':'Все записи каталога';$('count').textContent=`Найдено: ${last.length.toLocaleString('ru-RU')}`;$('modeLabel').textContent=savedOnly?'ЛИЧНАЯ КОЛЛЕКЦИЯ':mode==='videos'?'ВИДЕО':'КАТАЛОГ';groupedResults=undefined;paintResults();$('fragments').classList.toggle('active',!savedOnly&&mode==='items');$('videos').classList.toggle('active',!savedOnly&&mode==='videos');$('kind').disabled=mode==='videos'||savedOnly;$('scope').disabled=mode==='videos';$('savedCount').textContent=RamaFavorites.ids.size?'('+RamaFavorites.ids.size+')':'';filterChips();const p=new URLSearchParams();archive.write(p);if(source)p.set('source',source);if(person)p.set('person',people.get(person).id);if(savedOnly)p.set('saved','1');if($('search').value)p.set('q',$('search').value);if(category)p.set('cat',category);if(section)p.set('section',section);if(mode==='videos')p.set('mode',mode);if(kind!=='all'&&mode==='items')p.set('kind',kind);if(sort!=='relevance')p.set('sort',sort);if($('scope').value==='context')p.set('scope','context');const hash=p.size?'#'+p:'';
 if(location.hash!==hash){
   const method=navigate===true?'pushState':'replaceState';
   try{history[method](null,'',location.pathname+location.search+hash)}catch{}
 }}
-function reset(){clearFilters();category='';section='';mode='items';$('sort').value='relevance';categories();render(true)}
+function reset(){
+  for (const branch of panel.querySelectorAll('details[open]')) branch.open=false;
+  openBranches.clear();
+  panelTop=panel.scrollTop=0;
+  clearFilters();category='';section='';mode='items';$('sort').value='relevance';categories();render(true)}
 function clearInPlace(){
   clearFilters();
   category='';
@@ -628,7 +656,7 @@ function videoSharePath(item) {
   return item.id.startsWith('video:') ? path : path+'#'+encodeURIComponent(item.id);
 }
 let detailOrigin;
-function openItem(id){const i=byId.get(id);if(!i)return;detailOrigin={id,y:window.scrollY,opener:document.activeElement,hash:location.hash};const v=i.v||{},items=(chapters.get(i.video)||[]).filter(c=>c.seconds!=null).sort((a,b)=>a.seconds-b.seconds);const refs=(v.references||[]).filter(r=>linkURL(r.url));$('detailContent').innerHTML=`<h2 id="detailTitle" tabindex="-1">${safe(i.title)}</h2><p class="meta">${safe(v.title||'')} · ${safe(v.date||'')}</p><iframe title="Видео YouTube" src="https://www.youtube-nocookie.com/embed/${encodeURIComponent(i.video)}${i.seconds == null ? '' : '?start='+Number(i.seconds)}" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowfullscreen></iframe>${i.keywords?.length?`<div class="tags">${i.keywords.map(k=>archive.enabled?keywordButton(i,k):`<button data-query="${safe(k)}">${safe(k)}</button>`).join('')}</div>`:''}<p><a class="primary" href="${safe(yt(i.video,i.seconds))}" target="_blank" rel="noopener noreferrer">Открыть на YouTube ↗</a> <button class="subtle" data-share-url="${safe(videoSharePath(i))}" data-share-title="${safe(i.title)}">Поделиться</button></p>${items.length?`<h3>Все тайм-коды (${items.length})</h3>${items.map(c=>`<div class="chapter"><a href="${safe(yt(c.video,c.seconds))}" target="_blank" rel="noopener noreferrer">${timestamp(c.seconds)}</a><span>${safe(c.title)}</span>${favoriteButton(c.id)}</div>`).join('')}`:'<p class="meta">Это видео не имеет тайм-кодов в исходной базе.</p>'}${v.descriptions?.length?`<h3>Описания</h3>${v.descriptions.map(d=>`<p>${safe(d)}</p>`).join('')}`:''}${refs.length?`<div class="detailslinks"><h3>Дополнительные источники</h3>${refs.map(r=>`<p><a href="${safe(linkURL(r.url))}" target="_blank" rel="noopener noreferrer">${safe(r.text||r.url)} ↗</a></p>`).join('')}</div>`:''}<div class="detail-end"><button type="button" id="detailTop">↑ Наверх</button><button type="button" id="detailEndClose">× Закрыть</button></div>`;$('detailTop').onclick=()=>{
+function openItem(id){const i=byId.get(id);if(!i)return;detailOrigin={id,y:window.scrollY,opener:document.activeElement,hash:location.hash};const v=i.v||{},items=(chapters.get(i.video)||[]).filter(c=>c.seconds!=null).sort((a,b)=>a.seconds-b.seconds);const refs=(v.references||[]).filter(r=>linkURL(r.url));$('detailContent').innerHTML=`<h2 id="detailTitle" tabindex="-1">${safe(i.title)}</h2><p class="meta">${safe(v.title||'')} · ${safe(v.date||'')}</p><iframe title="Видео YouTube" src="https://www.youtube-nocookie.com/embed/${encodeURIComponent(i.video)}${i.seconds == null ? '' : '?start='+Number(i.seconds)}" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowfullscreen></iframe>${i.keywords?.length?`<div class="tags">${i.keywords.map(k=>archive.enabled?keywordButton(i,k):`<button data-query="${safe(k)}">${safe(k)}</button>`).join('')}</div>`:''}<p><a class="primary" href="${safe(yt(i.video,i.seconds))}" target="_blank" rel="noopener noreferrer">Открыть на YouTube ↗</a> <button class="subtle" data-share-url="${safe(videoSharePath(i))}" data-share-title="${safe(i.title)}">Поделиться</button></p>${items.length?`<h3>Все тайм-коды (${items.length})</h3>${items.map(c=>`<div class="chapter">${chapterLinks(c)}${youtubeLink(c.video,c.seconds)}${favoriteButton(c.id)}</div>`).join('')}`:'<p class="meta">Это видео не имеет тайм-кодов в исходной базе.</p>'}${v.descriptions?.length?`<h3>Описания</h3>${v.descriptions.map(d=>`<p>${safe(d)}</p>`).join('')}`:''}${refs.length?`<div class="detailslinks"><h3>Дополнительные источники</h3>${refs.map(r=>`<p><a href="${safe(linkURL(r.url))}" target="_blank" rel="noopener noreferrer">${safe(r.text||r.url)} ↗</a></p>`).join('')}</div>`:''}<div class="detail-end"><button type="button" id="detailTop">↑ Наверх</button><button type="button" id="detailEndClose">× Закрыть</button></div>`;$('detailTop').onclick=()=>{
   $('detailTitle').focus({preventScroll:true});
   $('detail').scrollTo({top:0,behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'instant':'smooth'});
 };
@@ -773,7 +801,34 @@ new ResizeObserver(([entry])=>{
 new ResizeObserver(([entry])=>{
   document.documentElement.style.setProperty('--bottom-height',entry.target.offsetHeight+'px');
 }).observe(document.querySelector('.bottom-bar'));
-stats();categories();panelTop=initialPanelTop;revealTopic(true);render();$('workspace').classList.add('ready');focusRoutedView();
+const compactIndexes = matchMedia('(max-width:1023px)');
+function sizeIndexes() { $('indexes').open = !compactIndexes.matches }
+sizeIndexes();
+compactIndexes.addEventListener('change',sizeIndexes);
+if (storedNav) {
+  limit = storedNav.limit;
+  for (const id of storedNav.expanded) expandedVideos.add(id);
+  for (const id of storedNav.closed || []) closedGroups.add(id);
+}
+stats();categories();panelTop=storedNav?.top || 0;revealTopic(true);render();$('workspace').classList.add('ready');
+if (storedNav) {
+  window.scrollTo({top:storedNav.y,behavior:'instant'});
+  if (storedNav.modal) {
+    openItem(storedNav.modal.id);
+    $('detail').scrollTop=storedNav.modal.top;
+  }
+  // Restore the selected row even when offscreen cards use estimated heights.
+  window.addEventListener('pageshow', () => requestAnimationFrame(() => {
+    const entry=storedNav.link;
+    if (!entry) return;
+    const link=[...$(entry.region).querySelectorAll('a')].find(a=>
+      a.getAttribute('href')===entry.href && a.className===entry.className);
+    if (!link) return;
+    link.focus({preventScroll:true});
+    const scroller=entry.region==='detail' ? $('detail') : window;
+    scroller.scrollBy({top:link.getBoundingClientRect().top-entry.offset,behavior:'instant'});
+  }),{once:true});
+} else focusRoutedView();
 
 const indexMenu = $('indexMenu');
 document.addEventListener('click', event => {

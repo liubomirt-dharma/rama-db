@@ -59,7 +59,7 @@
 #chronology h2{font:600 1.55rem/1.2 Georgia,serif;color:var(--gold)}
 .seo-page .release-list,.seo-page .topic-tree,.topic-release ul{list-style:none;padding:0;margin:0}
 .release-list li,.topic-tree li>div{display:grid;grid-template-columns:7rem minmax(0,1fr) auto;align-items:center;gap:.35rem 1rem;border-bottom:1px solid var(--line);min-height:46px;padding:.35rem 0}
-.release-list a,.topic-tree a,.topic-chapter,.time-link,.youtube-time{display:flex;align-items:center;min-height:44px}
+.release-list a,.topic-tree a,.topic-chapter,.time-link,.chapter-name,.youtube-time{display:flex;align-items:center;min-height:44px}
 .seo-page time,.seo-page .date,.seo-page small,.section-count{color:var(--muted);font-size:.85rem;font-variant-numeric:tabular-nums}
 .topic-tree li>div{grid-template-columns:minmax(0,1fr) auto}
 .seo-page .topic-tree .topic-tree{margin-left:1rem;border-left:2px solid var(--line);padding-left:1rem}
