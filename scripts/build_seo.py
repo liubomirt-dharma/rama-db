@@ -138,6 +138,8 @@ def get_thumbnail(job):
 
 def build(out, fetch=False):
     source = (ROOT / "index.html").read_text()
+    brand = source.split("<!-- site-brand -->", 1)[1].split("<!-- /site-brand -->", 1)[0]
+    brand = brand.replace('href="./"', f'href="{PATH}"')
     db = json.loads(DATA.fullmatch((ROOT / "assets/catalog.js").read_text())[1])
     videos = {v["id"]: v for v in db["videos"]}
     cats = {c["id"]: c for c in db["categories"] if c["active"]}
@@ -203,10 +205,10 @@ def build(out, fetch=False):
         html = f"""<!doctype html>
 <html lang="ru" class="seo"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 {meta}
-<link rel="stylesheet" href="{PATH}assets/seo.css">
+<link rel="stylesheet" href="{PATH}assets/seo.css"><link rel="stylesheet" href="{PATH}assets/masthead.css">
 <script>try{{document.documentElement.classList.toggle('light',localStorage.getItem('rama-theme')==='light')}}catch{{}}</script>
 {sharing}{stars}{controls}</head><body class="seo-page" id="top">{MARK}
-<header class="index-header"><a class="site-brand" href="{PATH}"><span class="brand-mark" aria-hidden="true">Р</span><span>{SITE}<small>Библиотека видео</small></span></a><nav aria-label="Указатели">{link("videos/","По датам")}{link("topics/","По темам")}</nav></header>
+<header class="index-header">{brand}<nav aria-label="Указатели">{link("videos/","По датам")}{link("topics/","По темам")}</nav></header>
 <main><div class="index-path"><nav aria-label="Путь к странице">{nav}</nav>{back}</div><h1>{escape(heading)}</h1>{body}{bottom}</main>
 <footer>{link("videos/", "Хронологический указатель")}{link("topics/", "Тематический указатель")}</footer></body></html>"""
         if index:

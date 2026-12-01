@@ -58,7 +58,7 @@ class Catalog(unittest.TestCase):
 
     def test_catalog_entry_links_and_responsive_indexes(self):
         p = self.page
-        for width in (320, 360, 390, 430, 768, 1024, 1280, 1440, 1920):
+        for width in (320, 360, 390, 430, 480, 768, 1024, 1280, 1440, 1920, 2560):
             for light in (False, True):
                 with self.subTest(width=width, light=light):
                     p.set_viewport_size({"width": width, "height": 850})
@@ -69,14 +69,19 @@ class Catalog(unittest.TestCase):
                     expect(p.locator("#stats a")).to_have_count(4)
                     expect(p.locator("#categories details[open]")).to_have_count(0)
                     self.assertEqual(p.locator("#categoryPanel").evaluate("p=>p.scrollTop"), 0)
-                    quick = p.locator(".toolbar #indexes")
+                    expect(p.locator(".index-access, .toolbar details")).to_have_count(0)
+                    expect(p.locator("footer #indexes a")).to_have_count(2)
                     if width < 1024:
-                        expect(quick.locator("a").first).to_be_hidden()
-                        quick.locator("summary").click()
-                    expect(quick.locator("a:visible")).to_have_count(2)
-                    if width < 1024:
-                        quick.locator("summary").click()
-                        expect(quick.locator("a").first).to_be_hidden()
+                        p.locator("#currentTopic").click()
+                        links = p.locator(".drawer-indexes a:visible")
+                        close = p.locator("#drawerClose")
+                    else:
+                        close = p.locator("#indexMenu summary")
+                        close.click()
+                        links = p.locator("#indexMenu a:visible")
+                    self.assertEqual(links.evaluate_all("as=>as.map(a=>a.getAttribute('href'))"),
+                                     ["videos/", "topics/"])
+                    close.click()
                     for stat in p.locator("#stats a").all():
                         self.assertGreaterEqual(stat.bounding_box()["height"], 44)
         p.goto(self.url + "#cat=gita&sort=old")
@@ -91,6 +96,27 @@ class Catalog(unittest.TestCase):
         p.go_back()
         p.locator('#stats [href*="directory"]').click()
         expect(p.locator("#peopleAlphabet")).to_be_visible()
+
+    def test_collection_header_uses_full_width(self):
+        p = self.page
+        person = max(self.db["people"], key=lambda row: len(row["name"]))
+        routes = ["cat=" + cat for cat in ("sahajiya", "law", "propaganda", "devotees-front", "guru", "gita")]
+        for width in (320, 360, 390, 430, 480, 768, 1024, 1280, 1440, 1920, 2560):
+            p.set_viewport_size({"width": width, "height": 900})
+            for route in [*routes, "person=" + person["id"]]:
+                with self.subTest(width=width, route=route):
+                    p.goto(self.url + "#" + route)
+                    self.assertEqual(p.evaluate("document.documentElement.scrollWidth"), width)
+                    head = p.locator("#heading").bounding_box()
+                    toolbar = p.locator(".toolbar").bounding_box()
+                    self.assertAlmostEqual(head["width"], toolbar["width"], delta=1)
+                    count = p.locator("#count").bounding_box()
+                    first = p.locator("#filterToggle") if p.locator("#filterToggle").is_visible() else p.locator("#scope")
+                    gap = first.bounding_box()["y"] - count["y"] - count["height"]
+                    self.assertGreaterEqual(gap, -1)
+                    self.assertLessEqual(gap, 14)
+        p.goto(self.url + "#indexes")
+        expect(p.locator("footer nav a").first).to_be_focused()
 
     def test_timestamp_back_context_and_taxonomy(self):
         p = self.page
@@ -963,12 +989,12 @@ class Catalog(unittest.TestCase):
         for width,height in ((320,568),(360,800),(375,812),(390,844),(412,915),(430,932),(768,1024),(820,1180),(1024,768),(1180,820),(1366,768),(1440,900),(1920,1080)):
             p.set_viewport_size({"width": width, "height": height})
             self.assertLessEqual(p.evaluate("document.documentElement.scrollWidth"), width)
-            self.assertTrue(p.locator(".logo").evaluate("""logo => {
-                const text = document.createRange();
-                text.selectNodeContents(logo);
-                const bounds = text.getBoundingClientRect(), box = logo.getBoundingClientRect();
-                return !box.width || bounds.top >= box.top && bounds.bottom <= box.bottom;
-            }"""))
+            brand = p.get_by_role("link", name="Центр изучения варнашрамы «Рама» · Библиотека видео")
+            expect(brand).to_be_visible()
+            self.assertEqual(brand.get_attribute("href"), "./")
+            self.assertAlmostEqual(brand.bounding_box()["x"], p.locator(".hero").bounding_box()["x"], delta=1)
+            title = brand.locator(".rama-title").bounding_box()
+            self.assertLessEqual(title["y"] + title["height"], brand.bounding_box()["y"] + brand.bounding_box()["height"])
             if width <= 850:
                 button = p.locator("#mobileCategories")
                 button.click()

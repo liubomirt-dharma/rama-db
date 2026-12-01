@@ -76,7 +76,7 @@ function videoResults() {
 }
 function layoutTab() { return videoResults() ? 'videos' : mode }
 $('peopleTotal').textContent=publicPeople.length;
-let directoryOpen=false, person='', source='', linkedChapter='', indexAccess=false;
+let directoryOpen=false, person='', source='', linkedChapter='';
 try{if(localStorage.getItem('rama-theme')==='light')document.body.classList.add('light')}catch(e){}
 const archive=createShellingPanel(db.items,vidMap,()=>{limit=24;render(true)});
 function archiveActive(){return category==='shelling' && !savedOnly && !directoryOpen}
@@ -87,7 +87,6 @@ directoryOpen=params.get('directory')==='people';
 source=vidMap.has(params.get('source'))?params.get('source'):'';
 const clip = byId.get(params.get('clip'));
 linkedChapter = source && clip?.video === source ? clip.id : '';
-indexAccess = location.hash === '#indexes';
 const requestedPerson=params.get('person');
 const profile=db.people.find(p=>p.id===requestedPerson || p.name===requestedPerson || p.aliases?.includes(requestedPerson));
 person=profile?.name || '';
@@ -107,7 +106,10 @@ function focusRoutedView(){
     window.scrollTo({top:state?.directoryY || 0,behavior:'instant'});
   }
   else if(person || source || category || section || mode==='videos' || location.hash==='#kind=fragment'){jumpResults();$('heading').focus({preventScroll:true})}
-  if (indexAccess) { $('indexes').open=true; $('indexes').scrollIntoView(); $('indexes').querySelector('a').focus({preventScroll:true}); indexAccess=false; }
+  if (location.hash === '#indexes') {
+    $('indexes').scrollIntoView();
+    $('indexes').querySelector('a').focus({preventScroll:true});
+  }
   if (linkedChapter) { openItem(linkedChapter); linkedChapter=''; }
 }
 let pendingDirectoryReturn;
@@ -224,7 +226,9 @@ const availableTopics = db.categories.filter(c=>c.active!==false && videoCounts.
 function topicButton(row, isSection=false) {
   const attr = isSection ? 'data-section-select' : 'data-cat';
   const label = isSection ? 'Все видеофрагменты раздела' : row.name;
-  return `<button class="cat ${isSection?'sectionlink':row.parent?'child':''}" ${attr}="${safe(row.id)}"><span>${safe(label)}</span><small></small></button>`;
+  // Supply discretionary breaks for browsers without a Russian hyphenation dictionary.
+  const menuLabel = safe(label).replace('псевдотрансцендентализм', 'псевдо&shy;транс&shy;цен&shy;ден&shy;та&shy;лизм');
+  return `<button class="cat ${isSection?'sectionlink':row.parent?'child':''}" ${attr}="${safe(row.id)}"><span>${menuLabel}</span><small></small></button>`;
 }
 function branch(row, isSection=false) {
   const children = availableTopics.filter(c => isSection ? c.section===row.id && !c.parent : c.parent===row.id);
@@ -653,7 +657,6 @@ function render(navigate=false){
   const collectionTitle = category ? catMap.get(category)?.name : db.sections.find(s=>s.id===section)?.name;
   $('heading').textContent=savedOnly ? 'Избранное' : vidMap.get(source)?.title || person || collectionTitle ||
     (full ? 'Все видео' : 'Все видеофрагменты');
-  $('modeLabel').textContent=savedOnly ? 'ЛИЧНАЯ КОЛЛЕКЦИЯ' : full ? 'ВИДЕО' : 'КАТАЛОГ';
   groupedResults=undefined;
   paintResults();
   for (const [id,active] of [['fragments', !savedOnly && !full], ['videos', full]]) {
@@ -678,7 +681,7 @@ function render(navigate=false){
   if($('scope').value==='context') p.set('scope','context');
   // The statistics link also scrolls to results on an otherwise unfiltered home page.
   if(!p.size && location.hash==='#kind=fragment') p.set('kind','fragment');
-  const hash=p.size?'#'+p:'';
+  const hash=p.size?'#'+p:(!navigate && location.hash==='#indexes'?'#indexes':'');
   if(location.hash!==hash){
     const method=navigate===true?'pushState':'replaceState';
     try{history[method](null,'',location.pathname+location.search+hash)}catch{}
@@ -845,10 +848,6 @@ new ResizeObserver(([entry])=>{
 new ResizeObserver(([entry])=>{
   document.documentElement.style.setProperty('--bottom-height',entry.target.offsetHeight+'px');
 }).observe(document.querySelector('.bottom-bar'));
-const compactIndexes = matchMedia('(max-width:1023px)');
-function sizeIndexes() { $('indexes').open = !compactIndexes.matches }
-sizeIndexes();
-compactIndexes.addEventListener('change',sizeIndexes);
 if (storedNav) {
   limit = storedNav.limit;
   for (const id of storedNav.expanded) expandedVideos.add(id);

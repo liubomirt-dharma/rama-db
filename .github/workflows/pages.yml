@@ -51,3 +51,26 @@ jobs:
       - name: Deploy
         id: release
         uses: actions/deploy-pages@v4
+  check-masthead:
+    needs: [build, deploy]
+    if: ${{ !cancelled() && needs.build.result == 'success' && (needs.deploy.result == 'success' || needs.deploy.result == 'skipped') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify published masthead resources on GitHub Pages
+        run: |
+          base="https://liubomirt-dharma.github.io/rama-db/"
+          for file in assets/masthead.css assets/rama-archer.webp assets/rama-leaves.webp; do
+            # Branch-based Pages can finish publishing after the artifact build.
+            url="${base}${file}?revision=${GITHUB_SHA}"
+            for attempt in {1..20}; do
+              if curl --fail --silent --show-error --location --max-time 15 "$url" -o "$RUNNER_TEMP/asset" &&
+                 cmp -s "$file" "$RUNNER_TEMP/asset"; then
+                echo "Verified $file" >> "$GITHUB_STEP_SUMMARY"
+                break
+              fi
+              if [ "$attempt" -eq 20 ]; then exit 1; fi
+              sleep 8
+            done
+          done

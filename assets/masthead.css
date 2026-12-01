@@ -1,0 +1,71 @@
+/* Both page templates use the same artwork and live, scalable lettering. */
+header:has(.rama-brand) {
+  background:linear-gradient(100deg,#003145 0% 35%,#092a36 56%,#111c21 83%);
+  color:#f5efdc;
+}
+.headerinner,.seo-page .index-header {
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:clamp(8px,1.5vw,24px);
+  height:auto;
+  padding-block:0;
+}
+.rama-brand {
+  display:grid;
+  grid-template-columns:minmax(0,clamp(150px,17vw,250px)) max-content minmax(0,1fr);
+  align-items:center;
+  flex:0 1 58%;
+  min-width:0;
+  height:clamp(120px,9vw,140px);
+  text-decoration:none;
+}
+.rama-brand::before,.rama-brand::after {
+  content:"";
+  align-self:stretch;
+  background-repeat:no-repeat;
+  background-size:contain;
+}
+.rama-brand::before {
+  background-image:url("rama-archer.webp");
+  background-position:left center;
+  mask-image:linear-gradient(90deg,#000 92%,transparent);
+  width:100%;
+  max-width:calc(clamp(120px,9vw,140px) * 1.50);
+}
+.rama-brand::after {
+  background-image:url("rama-leaves.webp");
+  width:min(100%,125px);
+  justify-self:center;
+  background-size:cover;
+  background-position:right center;
+  mask-image:linear-gradient(90deg,transparent,#000 36%,#000 72%,transparent);
+}
+.rama-title {
+  color:#ffcb55;
+  text-align:center;
+  text-transform:uppercase;
+  font:750 clamp(16px,1.75vw,25px)/1.08 system-ui,sans-serif;
+  letter-spacing:.055em;
+}
+.rama-title span,.rama-title strong {display:block}
+.rama-title strong {font-size:2.2em;line-height:1.05;letter-spacing:.025em;color:#ffc03c}
+.headerinner nav {color:#f2eee4}
+.headerinner nav button,.headerinner #indexMenu summary,.index-header nav a {color:inherit}
+.headerinner nav button:hover,.headerinner #indexMenu[open] summary {color:#ffcf79}
+.headerinner #indexMenu div {color:var(--text)}
+.headerinner #theme {background:#182d36;border-color:#56717b}
+.rama-brand:focus-visible,.index-header a:focus-visible {outline:2px solid #ffcf79;outline-offset:-2px}
+@media(max-width:1023px) {
+  .rama-brand {height:88px;flex-basis:62%}
+  .rama-brand::before {max-width:132px}
+  .rama-title {font-size:15px}
+}
+@media(max-width:580px) {
+  .headerinner,.seo-page .index-header {display:grid;grid-template-columns:minmax(0,1fr);gap:0}
+  .rama-brand {height:64px;grid-template-columns:minmax(0,1fr) max-content minmax(0,1fr)}
+  .rama-brand::before {max-width:96px}
+  .rama-title {font-size:12px}
+  .rama-title strong {font-size:2em}
+  .headerinner nav,.seo-page .index-header nav {justify-self:center;gap:6px;padding-block:2px}
+}
