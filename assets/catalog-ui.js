@@ -232,14 +232,22 @@ function branch(row, isSection=false) {
   const key = (isSection?'section:':'cat:') + row.id;
   return `<details data-branch="${safe(key)}" ${openBranches.has(key)?'open':''}><summary>${safe(row.name)} <small></small></summary>${topicButton(row,isSection)}${children.map(child=>branch(child)).join('')}</details>`;
 }
+let menuShowsVideos;
 function categories() {
   if (!$('categories').childElementCount) {
     $('categories').innerHTML = db.sections.map(row=>branch(row,true)).join('');
+  }
+  const videos=videoResults();
+  if (menuShowsVideos!==videos) {
+    menuShowsVideos=videos;
+    const categoryTotals=videos ? videoCounts : counts;
+    const sectionTotals=videos ? videoSectionCounts : sectionCounts;
     for (const button of panel.querySelectorAll('.cat')) {
       const cat=button.dataset.cat;
-      const count=(cat ? counts.get(cat) : sectionCounts.get(button.dataset.sectionSelect)) || 0;
+      const count=(cat ? categoryTotals.get(cat) : sectionTotals.get(button.dataset.sectionSelect)) || 0;
+      if (!cat) button.querySelector('span').textContent=videos ? 'Все видео раздела' : 'Все видеофрагменты раздела';
       button.querySelector('small').textContent=count;
-      button.querySelector('small').setAttribute('aria-label','Видеофрагментов: '+count);
+      button.querySelector('small').setAttribute('aria-label',(videos ? 'Видео: ' : 'Видеофрагментов: ')+count);
       const summary=button.previousElementSibling;
       if (summary?.matches('summary')) summary.querySelector('small').textContent=count;
     }
@@ -275,9 +283,9 @@ function jumpResults() {
   const offset = document.querySelector('header').offsetHeight + $('topicStrip').offsetHeight + 8;
   window.scrollBy({top:target.getBoundingClientRect().top - offset, behavior:'instant'});
 }
-// A new collection starts with its own fragments. Explicit tab choices last within that collection.
+// Changing a topic filters the active tab.
 function selectTopic(cat, group, query=$('search').value) {
-  mode='items'; savedOnly=false; directoryOpen=false; source=''; person='';
+  savedOnly=false; directoryOpen=false; source=''; person='';
   category=cat; section=group; limit=24; expandedVideos.clear();
   $('search').value=query;
   categories(); render(true); jumpResults();
@@ -743,7 +751,7 @@ function closeDetail() {
   }
 }
 $('detail').addEventListener('cancel',e=>{e.preventDefault();closeDetail()});
-$('close').onclick=closeDetail;$('detail').addEventListener('close',()=>$('detailContent').innerHTML='');document.addEventListener('click',e=>{const place=e.target.closest('[data-event-place]');if(place){if($('detail').open)$('detail').close();archive.toggleCity(place.dataset.eventPlace);return}const b=e.target.closest('[data-cat],[data-section-select],[data-open],[data-query],[data-clear-filters]');if(!b)return;if(b.dataset.clearFilters!==undefined){clearInPlace();return}if(b.dataset.cat!==undefined){selectTopic(b.dataset.cat,'');return}if(b.dataset.sectionSelect!==undefined){selectTopic('',b.dataset.sectionSelect);return}if(b.dataset.open)openItem(b.dataset.open);if(b.dataset.query){if($('detail').open)$('detail').close();selectTopic('','',b.dataset.query.includes(' ')?'"'+b.dataset.query+'"':b.dataset.query)}});
+$('close').onclick=closeDetail;$('detail').addEventListener('close',()=>$('detailContent').innerHTML='');document.addEventListener('click',e=>{const place=e.target.closest('[data-event-place]');if(place){if($('detail').open)$('detail').close();archive.toggleCity(place.dataset.eventPlace);return}const b=e.target.closest('[data-cat],[data-section-select],[data-open],[data-query],[data-clear-filters]');if(!b)return;if(b.dataset.clearFilters!==undefined){clearInPlace();return}if(b.dataset.cat!==undefined){selectTopic(b.dataset.cat,'');return}if(b.dataset.sectionSelect!==undefined){selectTopic('',b.dataset.sectionSelect);return}if(b.dataset.open)openItem(b.dataset.open);if(b.dataset.query){if($('detail').open)$('detail').close();mode='items';selectTopic('','',b.dataset.query.includes(' ')?'"'+b.dataset.query+'"':b.dataset.query)}});
 $('quick').onclick = e => {
   const link = e.target.closest('a');
   if (!link || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;

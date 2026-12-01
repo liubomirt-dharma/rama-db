@@ -687,8 +687,8 @@ class Catalog(unittest.TestCase):
                 p.evaluate("v=>localStorage.setItem('rama-theme',v)", "light" if light else "dark")
                 p.goto(self.url)
                 p.reload()
-                p.locator("#layouts [data-layout=text]").click()
                 p.locator("#allVideos").click()
+                p.locator("#layouts [data-layout=text]").click()
                 for key in ("guru", "kshatriyas"):
                     if width < 1024:
                         p.locator("#currentTopic").click()
@@ -698,11 +698,11 @@ class Catalog(unittest.TestCase):
                             ancestor.locator(":scope > summary").click()
                     button.click()
                     expect(p.locator("#topicDrawer")).to_be_hidden()
-                    expect(p.locator("#fragments")).to_have_attribute("aria-pressed","true")
+                    expect(p.locator("#videos")).to_have_attribute("aria-pressed","true")
                     expect(p.locator("#results")).to_have_attribute("data-layout","text")
                     expect(p.locator("#sort")).to_have_value("new")
                     expect(p.locator("#topicPath")).to_be_in_viewport()
-                    self.assertEqual(self.count(), sum(i["type"]=="fragment" and key in i["cats"] for i in self.items))
+                    self.assertEqual(self.count(), len({i["video"] for i in self.items if key in i["cats"]}))
                     if width < 1024:
                         p.locator("#currentTopic").click()
                     self.assertTrue(button.evaluate("""b=>{
@@ -711,15 +711,19 @@ class Catalog(unittest.TestCase):
                     }"""))
                     if width < 1024:
                         p.locator("#drawerClose").click()
-                    p.locator("#videos").click()
-                    self.assertEqual(self.count(), len({i["video"] for i in self.items if key in i["cats"]}))
+                p.reload()
+                expect(p.locator("#videos")).to_have_attribute("aria-pressed","true")
+                p.locator("#fragments").click()
+                expect(p.locator("#heading")).to_have_text("Кшатрии и подварны кшатриев")
+                self.assertEqual(self.count(), sum(i["type"]=="fragment" and "kshatriyas" in i["cats"] for i in self.items))
                 p.go_back()
-                expect(p.locator("#fragments")).to_have_attribute("aria-pressed","true")
+                expect(p.locator("#videos")).to_have_attribute("aria-pressed","true")
                 p.go_back()
                 expect(p.locator("#videos")).to_have_attribute("aria-pressed","true")
                 self.assertIn("cat=guru",p.url)
                 p.go_forward()
-                expect(p.locator("#fragments")).to_have_attribute("aria-pressed","true")
+                expect(p.locator("#videos")).to_have_attribute("aria-pressed","true")
+                self.assertIn("cat=kshatriyas",p.url)
                 p.go_forward()
                 p.locator("#topicPath a").last.click()
                 expect(p.locator("#fragments")).to_have_attribute("aria-pressed","true")
@@ -742,7 +746,7 @@ class Catalog(unittest.TestCase):
         expect(p.locator("#sort")).to_have_value("old")
         p.goto(self.url+"#cat=guru&mode=videos&q=гуру&scope=context&sort=old")
         p.locator('#quick [href="#cat=gita"]').click()
-        expect(p.locator("#fragments")).to_have_attribute("aria-pressed","true")
+        expect(p.locator("#videos")).to_have_attribute("aria-pressed","true")
         expect(p.locator("#scope")).to_have_value("context")
         expect(p.locator("#search")).to_have_value("гуру")
         p.go_back()
@@ -762,30 +766,32 @@ class Catalog(unittest.TestCase):
                 page.locator("#more").click()
             return page.locator("#results .primary").evaluate_all("bs => bs.map(b=>b.dataset.open)")
 
-        for row in sections + active:
-            with self.subTest(row=row["id"]):
-                category = "section" in row
-                keys = {row["id"]} if category else {c["id"] for c in cats if c["section"] == row["id"]}
-                items = [i for i in self.items if keys.intersection(i["cats"])]
-                fragments = {i["id"] for i in items if i["type"] == "fragment"}
-                videos = {"video:" + i["video"] for i in items}
-                attr = "data-cat" if category else "data-section-select"
-                button = page.locator(f'#categories [{attr}="{row["id"]}"]')
-                for details in button.locator("xpath=ancestor::details").all():
-                    if not details.evaluate("d => d.open"):
-                        details.locator(":scope > summary").click()
-                self.assertEqual(int(button.locator("small").inner_text()), len(fragments))
-                expect(page.locator("#videos")).to_have_class("active")
-                button.click()
-                expect(page.locator("#fragments")).to_have_class("active")
-                expect(page.locator("#heading")).to_have_text(row["name"])
-                self.assertEqual(self.count(), len(fragments))
-                self.assertCountEqual(displayed_ids(), fragments)
-                page.locator("#videos" if fragments else "[data-related-videos]").click()
-                expect(page.locator("#heading")).to_have_text(row["name"])
-                self.assertGreater(len(videos), 0)
-                self.assertEqual(self.count(), len(videos))
-                self.assertCountEqual(displayed_ids(), videos)
+        for video_mode in (True, False):
+            if not video_mode:
+                page.locator("#fragments").click()
+            for row in sections + active:
+                with self.subTest(row=row["id"], videos=video_mode):
+                    category = "section" in row
+                    keys = {row["id"]} if category else {c["id"] for c in cats if c["section"] == row["id"]}
+                    items = [i for i in self.items if keys.intersection(i["cats"])]
+                    fragments = {i["id"] for i in items if i["type"] == "fragment"}
+                    videos = {"video:" + i["video"] for i in items}
+                    expected = videos if video_mode else fragments
+                    attr = "data-cat" if category else "data-section-select"
+                    button = page.locator(f'#categories [{attr}="{row["id"]}"]')
+                    for details in button.locator("xpath=ancestor::details").all():
+                        if not details.evaluate("d => d.open"):
+                            details.locator(":scope > summary").click()
+                    self.assertEqual(int(button.locator("small").inner_text()), len(expected))
+                    button.click()
+                    expect(page.locator("#videos" if video_mode else "#fragments")).to_have_attribute("aria-pressed","true")
+                    expect(page.locator("#heading")).to_have_text(row["name"])
+                    self.assertEqual(self.count(), len(expected))
+                    self.assertCountEqual(displayed_ids(), expected)
+                    if not expected:
+                        page.locator("[data-related-videos]").click()
+                        self.assertEqual(self.count(),len(videos))
+                        page.locator("#fragments").click()
 
     def test_video_dialogs(self):
         page = self.page
@@ -994,8 +1000,7 @@ class Catalog(unittest.TestCase):
         if not war.evaluate("d=>d.open"):
             war.locator(":scope > summary").click()
         p.locator("#categories [data-cat=mobilization]").click()
-        expect(p.locator("#fragments")).to_have_class("active")
-        p.locator("#videos").click()
+        expect(p.locator("#videos")).to_have_class("active")
         expected = {i["video"] for i in self.items if "mobilization" in i["cats"]}
         self.assertEqual(ids(), expected)
         p.goto(self.url + "#cat=shelling&period=year&year=2025&city=Одесса")
