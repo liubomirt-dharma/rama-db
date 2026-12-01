@@ -261,13 +261,13 @@ class Catalog(unittest.TestCase):
         link.click()
         self.assertTrue(p.url.endswith("#person=person-6434d6ff29d6"))
         expect(p.locator("#heading")).to_have_text("владимир путин")
-        self.assertEqual(self.count(), sum("владимир путин" in i["keywords"] for i in self.items))
+        self.assertEqual(self.count(), sum(i["type"]=="fragment" and "владимир путин" in i["keywords"] for i in self.items))
         p.go_back()
         expect(p.locator('[data-letter="В"]')).to_have_attribute("aria-pressed","true")
         self.assertAlmostEqual(p.evaluate("scrollY"),y,delta=2)
         for term in ("Владимир Путин", "владимир путин"):
             p.goto(self.url+"#q="+term)
-            self.assertGreaterEqual(self.count(),21)
+            self.assertGreaterEqual(self.count(), sum(i["type"]=="fragment" and "владимир путин" in i["keywords"] for i in self.items))
 
     def test_directory_with_new_initials(self):
         # A future import may contain initials beyond the Russian alphabet.
@@ -360,7 +360,7 @@ class Catalog(unittest.TestCase):
         total = 0
         for name in names:
             with self.subTest(name=name):
-                expected = {i["id"] for i in self.items if name in i["keywords"]}
+                expected = {i["id"] for i in self.items if name in i["keywords"] and i["type"]=="fragment"}
                 link = links.filter(has=p.get_by_text(name, exact=True))
                 self.assertEqual(int(link.locator("small").inner_text()), len(expected))
                 link.click()
@@ -374,7 +374,7 @@ class Catalog(unittest.TestCase):
                 p.go_back()
                 p.locator("#peopleDirectory").wait_for()
         self.assertNotIn("Туласи Валлабха прабху", names)
-        self.assertEqual(total, 476)
+        self.assertEqual(total, 463)
         links.filter(has_text="Шрила Прабхупада").click()
         expect(p.locator("#heading")).to_have_text("Шрила Прабхупада")
         p.locator("#videos").click()
@@ -456,7 +456,7 @@ class Catalog(unittest.TestCase):
         while p.locator("#more").is_visible():
             p.locator("#more").click()
         ids = p.locator(".result .primary").evaluate_all("buttons => buttons.map(b => b.dataset.open)")
-        self.assertEqual(len(ids), 114)
+        self.assertEqual(len(ids), 111)
         by_id = {i["id"]: i["video"] for i in self.items}
         video_order = list(dict.fromkeys(by_id[key] for key in ids))
         p.locator("#groupBy").check()
@@ -478,13 +478,13 @@ class Catalog(unittest.TestCase):
         p = self.page
         self.assertTrue(p.locator("#eventPanel").is_hidden())
         p.goto(self.url + "#cat=shelling")
-        self.assertEqual(self.count(), 91)
+        self.assertEqual(self.count(), 89)
         self.assertEqual(p.locator("#eventPeriod option").count(), 4)
         self.assertEqual(p.locator("#eventYear option").all_text_contents()[1:],
-                         ["2026 (36)", "2025 (49)", "2024 (6)"])
+                         ["2026 (36)", "2025 (47)", "2024 (6)"])
         p.clock.set_system_time("2025-05-01T12:00:00Z")
         p.locator("#eventPeriod").select_option("current")
-        self.assertEqual(self.count(), 49)
+        self.assertEqual(self.count(), 47)
         p.locator("#eventPeriod").select_option("previous")
         self.assertEqual(self.count(), 6)
         p.locator("#eventPeriod").select_option("year")
@@ -500,7 +500,7 @@ class Catalog(unittest.TestCase):
         p.locator("#cityList input").check()
         self.assertEqual(self.count(), 15)
         self.assertEqual(p.locator("#eventYear option").all_text_contents()[1:],
-                         ["2026 (15)", "2025 (20)", "2024 (2)"])
+                         ["2026 (15)", "2025 (18)", "2024 (2)"])
         p.locator("#citySearch").fill("")
         labels = p.locator("#cityList label").all_text_contents()
         self.assertFalse(any("область" in label or "Донбасс" in label for label in labels))
@@ -513,7 +513,7 @@ class Catalog(unittest.TestCase):
         p.locator("[data-remove='city:Одесса']").click()
         self.assertEqual(self.count(), 13)
         p.locator("#eventReset").click()
-        self.assertEqual(self.count(), 91)
+        self.assertEqual(self.count(), 89)
         p.locator("#search").fill("Одесса")
         p.locator("#search").press("Enter")
         p.locator("#results [data-event-place='Одесса']").first.click()
@@ -531,9 +531,9 @@ class Catalog(unittest.TestCase):
         expect(p.locator("#eventPanel")).to_be_visible()
         self.assertEqual(self.count(), 6)
         p.locator("#videos").click()
-        expect(p.locator("#eventPanel")).to_be_hidden()
+        expect(p.locator("#eventPanel")).to_be_visible()
         p.locator("#fragments").click()
-        self.assertEqual(self.count(), 91)
+        self.assertEqual(self.count(), 6)
 
     def test_event_dates_from_related_materials(self):
         p = self.page
@@ -575,7 +575,7 @@ class Catalog(unittest.TestCase):
             while p.locator("#more").is_visible():
                 p.locator("#more").click()
             ids = p.locator(".result .primary").evaluate_all("bs => bs.map(b => b.dataset.open)")
-            self.assertEqual(len(set(ids)), 91)
+            self.assertEqual(len(set(ids)), 89)
             # A 2026 dated news block and an older 2024 event retain their relative order.
             newer = ids.index("v001-t000436")
             older = ids.index("v127-t008494")
@@ -602,7 +602,7 @@ class Catalog(unittest.TestCase):
         self.assertEqual(copies.count(),5)
         copies.first.click()
         self.assertEqual(p.locator(f'[data-bookmark="{key}"][aria-pressed=true]').count(),5)
-        self.assertEqual(self.count(),91)
+        self.assertEqual(self.count(),89)
         p.locator("#results [data-event-place='Одесса']").first.click()
         self.assertEqual(p.locator(".video-group").count(),1)
         self.assertEqual(p.locator(".video-group summary strong").inner_text(),"Одесса")
@@ -678,31 +678,114 @@ class Catalog(unittest.TestCase):
         self.assertNotIn("military", by_id["v008-t002957"]["cats"])
         self.assertNotIn("interfaith", by_id["v133-t004255"]["cats"])
 
+    def test_switching_topics_from_full_videos(self):
+        p = self.page
+        panel = p.locator("#categoryPanel")
+        for width, light in ((390, False), (768, True), (1440, False), (1440, True)):
+            with self.subTest(width=width, light=light):
+                p.set_viewport_size({"width":width, "height":900})
+                p.evaluate("v=>localStorage.setItem('rama-theme',v)", "light" if light else "dark")
+                p.goto(self.url)
+                p.reload()
+                p.locator("#layouts [data-layout=text]").click()
+                p.locator("#allVideos").click()
+                for key in ("guru", "kshatriyas"):
+                    if width < 1024:
+                        p.locator("#currentTopic").click()
+                    button = panel.locator(f"[data-cat={key}]")
+                    for ancestor in button.locator("xpath=ancestor::details").all():
+                        if not ancestor.evaluate("d=>d.open"):
+                            ancestor.locator(":scope > summary").click()
+                    button.click()
+                    expect(p.locator("#topicDrawer")).to_be_hidden()
+                    expect(p.locator("#fragments")).to_have_attribute("aria-pressed","true")
+                    expect(p.locator("#results")).to_have_attribute("data-layout","text")
+                    expect(p.locator("#sort")).to_have_value("new")
+                    expect(p.locator("#topicPath")).to_be_in_viewport()
+                    self.assertEqual(self.count(), sum(i["type"]=="fragment" and key in i["cats"] for i in self.items))
+                    if width < 1024:
+                        p.locator("#currentTopic").click()
+                    self.assertTrue(button.evaluate("""b=>{
+                      const r=b.getBoundingClientRect(), p=b.closest('#categoryPanel').getBoundingClientRect();
+                      return r.top>=p.top-1 && r.bottom<=p.bottom+1;
+                    }"""))
+                    if width < 1024:
+                        p.locator("#drawerClose").click()
+                    p.locator("#videos").click()
+                    self.assertEqual(self.count(), len({i["video"] for i in self.items if key in i["cats"]}))
+                p.go_back()
+                expect(p.locator("#fragments")).to_have_attribute("aria-pressed","true")
+                p.go_back()
+                expect(p.locator("#videos")).to_have_attribute("aria-pressed","true")
+                self.assertIn("cat=guru",p.url)
+                p.go_forward()
+                expect(p.locator("#fragments")).to_have_attribute("aria-pressed","true")
+                p.go_forward()
+                p.locator("#topicPath a").last.click()
+                expect(p.locator("#fragments")).to_have_attribute("aria-pressed","true")
+                self.assertIn("cat=varnas",p.url)
+
+    def test_links_to_filtered_collections(self):
+        p = self.page
+        p.goto(self.url+"topics/guru/")
+        p.get_by_role("link",name="Открыть тему в каталоге").click()
+        expect(p.locator("#fragments")).to_have_attribute("aria-pressed","true")
+        p.goto(self.url+"#cat=guru&kind=video&sort=old")
+        expect(p.locator("#videos")).to_have_attribute("aria-pressed","true")
+        p.reload()
+        expect(p.locator("#sort")).to_have_value("old")
+        p.locator(".record-info summary").first.click()
+        p.locator(".record-content [data-query]").first.click()
+        expect(p.locator("#fragments")).to_have_attribute("aria-pressed","true")
+        self.assertNotIn("mode=videos",p.url)
+        self.assertTrue(p.locator("#search").input_value())
+        expect(p.locator("#sort")).to_have_value("old")
+        p.goto(self.url+"#cat=guru&mode=videos&q=гуру&scope=context&sort=old")
+        p.locator('#quick [href="#cat=gita"]').click()
+        expect(p.locator("#fragments")).to_have_attribute("aria-pressed","true")
+        expect(p.locator("#scope")).to_have_value("context")
+        expect(p.locator("#search")).to_have_value("гуру")
+        p.go_back()
+        expect(p.locator("#videos")).to_have_attribute("aria-pressed","true")
+        self.assertIn("cat=guru",p.url)
+
     def test_all_topics(self):
         cats = self.db["categories"]
         active = [c for c in cats if c["active"]]
         sections = self.db["sections"]
         self.assertEqual((len(active), len(sections)), (49, 8))
-        for video_mode in (False, True):
-            if video_mode:
-                self.page.locator("#videos").click()
-            for row in sections + active:
+        page = self.page
+        page.locator("#allVideos").click()
+
+        def displayed_ids():
+            while page.locator("#more").is_visible():
+                page.locator("#more").click()
+            return page.locator("#results .primary").evaluate_all("bs => bs.map(b=>b.dataset.open)")
+
+        for row in sections + active:
+            with self.subTest(row=row["id"]):
                 category = "section" in row
                 keys = {row["id"]} if category else {c["id"] for c in cats if c["section"] == row["id"]}
                 items = [i for i in self.items if keys.intersection(i["cats"])]
-                expected = len({i["video"] for i in items}) if video_mode else sum(i["type"] != "service" for i in items)
-                with self.subTest(row=row["id"], videos=video_mode):
-                    self.assertGreater(expected, 0)
-                    attr = "data-cat" if category else "data-section-select"
-                    button = self.page.locator(f'#categories [{attr}="{row["id"]}"]')
-                    for details in button.locator("xpath=ancestor::details").all():
-                        if not details.evaluate("d => d.open"):
-                            details.locator(":scope > summary").click()
-                    self.assertEqual(int(button.locator("small").inner_text()), expected)
-                    button.click()
-                    self.assertEqual(self.count(), expected)
-                    self.assertEqual(self.page.locator("#heading").inner_text(), row["name"])
-                    self.assertEqual(self.page.locator(".result").count(), min(24, expected))
+                fragments = {i["id"] for i in items if i["type"] == "fragment"}
+                videos = {"video:" + i["video"] for i in items}
+                attr = "data-cat" if category else "data-section-select"
+                button = page.locator(f'#categories [{attr}="{row["id"]}"]')
+                for details in button.locator("xpath=ancestor::details").all():
+                    if not details.evaluate("d => d.open"):
+                        details.locator(":scope > summary").click()
+                self.assertEqual(int(button.locator("small").inner_text()), len(fragments))
+                expect(page.locator("#videos")).to_have_class("active")
+                button.click()
+                expect(page.locator("#fragments")).to_have_class("active")
+                expect(page.locator("#heading")).to_have_text(row["name"])
+                self.assertEqual(self.count(), len(fragments))
+                self.assertCountEqual(displayed_ids(), fragments)
+                page.locator("#videos" if fragments else "[data-related-videos]").click()
+                expect(page.locator("#heading")).to_have_text(row["name"])
+                self.assertGreater(len(videos), 0)
+                self.assertEqual(self.count(), len(videos))
+                self.assertCountEqual(displayed_ids(), videos)
 
     def test_video_dialogs(self):
         page = self.page
@@ -818,13 +901,13 @@ class Catalog(unittest.TestCase):
         p = self.page
         p.locator('#quick a[href="#cat=war-seminar"]').click()
         p.go_back()
-        self.assertEqual(self.count(), 2034)
+        self.assertEqual(self.count(), 1996)
         p.go_forward()
-        self.assertLess(self.count(), 2034)
+        self.assertLess(self.count(), 1996)
         p.locator("#clearFilters").click()
-        self.assertEqual(self.count(), 2034)
-        self.assertEqual(p.locator("#kind option").evaluate_all("opts => opts.map(o=>o.value)"), ["all","fragment","video"])
-        p.locator("#kind").select_option("all")
+        self.assertEqual(self.count(), 1996)
+        self.assertEqual(p.locator("#kind option").evaluate_all("opts => opts.map(o=>o.value)"), ["fragment","video"])
+        p.locator("#kind").select_option("fragment")
         for order in ("old", "new"):
             p.locator("#sort").select_option(order)
             dates = p.locator(".result .meta").all_text_contents()
@@ -832,7 +915,7 @@ class Catalog(unittest.TestCase):
             self.assertEqual(dates, sorted(dates, reverse=order == "new"))
         p.locator("#search").fill("Карма")
         p.locator("#search").press("Enter")
-        self.assertEqual(self.count(), 114)
+        self.assertEqual(self.count(), 111)
         self.assertGreater(p.locator("mark").count(), 0)
         for query in ('"духовная жизнь"', 'карма дхарма', 'нетсовпаденийxyz'):
             p.locator("#search").fill(query)
@@ -842,7 +925,7 @@ class Catalog(unittest.TestCase):
             expected = 0
             for i in self.items:
                 text = " ".join([i["title"], *(names[c] for c in i["cats"]), *i["keywords"]]).lower().replace("ё", "е")
-                expected += all(term in text for term in terms)
+                expected += i["type"] == "fragment" and all(term in text for term in terms)
             self.assertEqual(self.count(), expected)
         p.locator("#reset").click()
         p.locator("#search").fill("Карма")
@@ -903,7 +986,7 @@ class Catalog(unittest.TestCase):
 
         for old_type in ("overview", "service"):
             p.goto(self.url + "#kind=" + old_type)
-            expect(p.locator("#kind")).to_have_value("all")
+            expect(p.locator("#kind")).to_have_value("fragment")
             self.assertNotIn("kind=", p.url)
         p.locator("#kind").select_option("video")
         self.assertEqual(ids(), all_ids)
@@ -911,6 +994,8 @@ class Catalog(unittest.TestCase):
         if not war.evaluate("d=>d.open"):
             war.locator(":scope > summary").click()
         p.locator("#categories [data-cat=mobilization]").click()
+        expect(p.locator("#fragments")).to_have_class("active")
+        p.locator("#videos").click()
         expected = {i["video"] for i in self.items if "mobilization" in i["cats"]}
         self.assertEqual(ids(), expected)
         p.goto(self.url + "#cat=shelling&period=year&year=2025&city=Одесса")
@@ -918,7 +1003,10 @@ class Catalog(unittest.TestCase):
             p.locator("#more").click()
         keys = p.locator("#results .primary").evaluate_all("bs=>bs.map(b=>b.dataset.open)")
         p.locator("#kind").select_option("video")
-        self.assertEqual(ids(), {i["video"] for i in self.items if i["id"] in keys})
+        # One separately classified whole release also matches this place and year.
+        matching = {i["video"] for i in self.items if i["id"] in keys or i["id"] == "v086-full"}
+        self.assertEqual(ids(), matching)
+        expect(p.locator("#eventYear option:checked")).to_have_text(f"2025 ({len(matching)})")
         p.locator("#search").fill("xyz123")
         p.locator("#search").press("Enter")
         self.assertEqual(self.count(), 0)
@@ -1077,7 +1165,10 @@ class Catalog(unittest.TestCase):
                 expect(p.locator("#peopleDirectory")).to_be_visible()
                 p.go_back()
             else:
-                self.assertGreater(self.count(), 0)
+                if href == "#cat=war-seminar":
+                    expect(p.locator("[data-related-videos]")).to_be_visible()
+                else:
+                    self.assertGreater(self.count(), 0)
                 expect(link).to_have_attribute("aria-current", "page")
                 self.assertIn(href[1:], p.url)
         p.set_viewport_size({"width": 375, "height": 812})
@@ -1093,7 +1184,7 @@ class Catalog(unittest.TestCase):
         p.locator("#mobileSaved").click()
         expect(p.locator("#heading")).to_have_text("Избранное")
         p.locator("#mobileHome").click()
-        expect(p.locator("#heading")).to_have_text("Все записи каталога")
+        expect(p.locator("#heading")).to_have_text("Все видеофрагменты")
         p.locator("#filterToggle").click()
         expect(p.locator("#filterFields")).to_be_hidden()
         p.locator("#quick a[href='#cat=shelling']").click()

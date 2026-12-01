@@ -157,6 +157,7 @@ body:has(#topicDrawer[open]) {overflow:hidden}
   .hero-copy>p:not(.searchhelp) {margin-bottom:10px}
 }
 .tabs,#layouts {flex-wrap:wrap; max-width:100%}
+.tabs button {max-width:100%;overflow-wrap:anywhere}
 @media (max-width:850px), (max-height:500px) and (pointer:coarse) {
   .bottom-bar {grid-template-columns:repeat(4,minmax(0,1fr))}
   .bottom-bar button {overflow-wrap:anywhere; min-width:0}

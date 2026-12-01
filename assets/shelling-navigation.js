@@ -185,26 +185,31 @@ function createShellingPanel(items, videos, onChange) {
     for(const city of data.cities.filter(c=>data.matches(c,get('citySearch').value))) {
       const label=document.createElement('label'), input=document.createElement('input');
       input.type='checkbox'; input.dataset.eventCity=city; input.checked=selected.has(city);
-      const count=document.createElement('small'); count.textContent=cityCounts.get(city)||0;
+      const count=document.createElement('small'); count.textContent=cityCounts.get(city)?.size||0;
       label.append(input,document.createTextNode(city),count); box.append(label);
       if(focusCity===city) input.focus({preventScroll:true});
     }
     if(!box.childElementCount) box.textContent='Населённый пункт не найден';
   }
-  function filter(rows) {
+  function addMatch(counts, key, id) {
+    if (!counts.has(key)) counts.set(key,new Set());
+    counts.get(key).add(id);
+  }
+  function filter(rows, byVideo=false) {
     const target=actualYear(), years=new Map(), result=[];
     cityCounts.clear();
     for(const row of rows) {
       const m=data.metadata.get(row.i.id);
       const byYear=target===null || m.years.has(target);
       const byCity=!selected.size || m.cities.some(c=>selected.has(c));
-      if(byYear) for(const c of m.cities) cityCounts.set(c,(cityCounts.get(c)||0)+1);
-      if(byCity) for(const y of m.years) years.set(y,(years.get(y)||0)+1);
+      const id=byVideo ? row.i.video : row.i.id;
+      if(byYear) for(const c of m.cities) addMatch(cityCounts,c,id);
+      if(byCity) for(const y of m.years) addMatch(years,y,id);
       if(byYear && byCity) result.push(row);
     }
     get('eventPeriod').value=period;
     const picker=get('eventYear');
-    picker.replaceChildren(new Option('Год…',''),...data.years.map(y=>new Option(y+' ('+(years.get(y)||0)+')',y)));
+    picker.replaceChildren(new Option('Год…',''),...data.years.map(y=>new Option(y+' ('+(years.get(y)?.size||0)+')',y)));
     picker.value=year; picker.hidden=period!=='year';
     get('cityCaption').textContent=selected.size?'Города ('+selected.size+')':'Все города';
     get('eventReset').hidden=target===null && !selected.size;

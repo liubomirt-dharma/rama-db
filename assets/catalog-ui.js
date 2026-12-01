@@ -16,6 +16,7 @@ const byId=new Map();
 const typeName={fragment:'Фрагмент',video:'Полное видео',overview:'Обзор',service:'Служебный фрагмент'};
 const videoText=new Map(db.videos.map(v=>[v.id,norm([v.title,...(v.descriptions||[]),...(v.references||[]).map(r=>r.text),v.date].join(' '))]));
 const index=db.items.map(i=>{const v=vidMap.get(i.video)||{};return {...i,v,titleIndex:norm(i.title),topicIndex:norm(i.title+' '+catNames(i.cats||[])+' '+(i.keywords||[]).join(' ')),videoIndex:videoText.get(i.video)||''}});
+const fragments = index.filter(i=>i.type==='fragment');
 const videoIndex = [...vidMap.values()].map(v => {
   const items = chapters.get(v.id) || [];
   const cats = [...new Set(items.flatMap(i=>i.cats || []))];
@@ -33,13 +34,13 @@ for (const item of db.items) {
   for (const keyword of item.keywords || []) {
     const entry = people.get(keyword);
     if (entry) {
-      entry.items.add(item.id);
+      if (item.type==='fragment') entry.items.add(item.id);
       entry.videos.add(item.video);
     }
   }
 }
 const collator = new Intl.Collator('ru', {sensitivity:'accent'});
-const publicPeople = [...people.values()].filter(entry => entry.items.size)
+const publicPeople = [...people.values()].filter(entry => entry.videos.size)
   .sort((a,b) => collator.compare(a.name,b.name));
 const initialOf = name => [...name.trim().normalize('NFC').toLocaleUpperCase('ru')][0];
 const initials = new Set(publicPeople.map(entry => initialOf(entry.name)));
@@ -71,14 +72,14 @@ $('peopleList').addEventListener('click', event => {
 $('directoryCount').textContent = 'Всего: ' + personCount(publicPeople.length);
 const expandedVideos = new Set();
 function videoResults() {
-  return !savedOnly && (mode === 'videos' || $('kind').value === 'video');
+  return !savedOnly && mode === 'videos';
 }
 function layoutTab() { return videoResults() ? 'videos' : mode }
 $('peopleTotal').textContent=publicPeople.length;
 let directoryOpen=false, person='', source='', linkedChapter='', indexAccess=false;
 try{if(localStorage.getItem('rama-theme')==='light')document.body.classList.add('light')}catch(e){}
 const archive=createShellingPanel(db.items,vidMap,()=>{limit=24;render(true)});
-function archiveActive(){return category==='shelling' && mode==='items' && !savedOnly && !directoryOpen}
+function archiveActive(){return category==='shelling' && !savedOnly && !directoryOpen}
 let category='',section='',mode='items',savedOnly=false,limit=24,last=[],searchTimer; function readLocation(){
 const params=new URLSearchParams(location.hash.slice(1));
 expandedVideos.clear();
@@ -92,8 +93,8 @@ const profile=db.people.find(p=>p.id===requestedPerson || p.name===requestedPers
 person=profile?.name || '';
 if (requestedPerson==='Тривикрама дас') directoryOpen=true;
 savedOnly=params.get('saved')==='1';
-mode='items';limit=24;$('kind').value='all';$('sort').value='relevance';
-$('search').value=params.get('q')||'';category=catMap.has(params.get('cat'))?params.get('cat'):'';if(params.get('mode')==='videos')mode='videos';section=db.sections.some(s=>s.id===params.get('section'))?params.get('section'):'';if(category)section='';if(['all','fragment','video'].includes(params.get('kind'))) $('kind').value=params.get('kind');if(['relevance','new','old'].includes(params.get('sort'))) $('sort').value=params.get('sort');$('scope').value=params.get('scope')==='context'?'context':'topic';
+mode=params.get('mode')==='videos' || params.get('kind')==='video' ? 'videos' : 'items';limit=24;$('sort').value='relevance';
+$('search').value=params.get('q')||'';category=catMap.has(params.get('cat'))?params.get('cat'):'';section=db.sections.some(s=>s.id===params.get('section'))?params.get('section'):'';if(category)section='';if(['relevance','new','old'].includes(params.get('sort'))) $('sort').value=params.get('sort');$('scope').value=params.get('scope')==='context'?'context':'topic';
 archive.activate(archiveActive());archive.read(params);
 }
 readLocation();
@@ -105,7 +106,7 @@ function focusRoutedView(){
     (link || $('peopleTitle')).focus({preventScroll:true});
     window.scrollTo({top:state?.directoryY || 0,behavior:'instant'});
   }
-  else if(person || source || category || section || mode==='videos' || $('kind').value==='fragment'){jumpResults();$('heading').focus({preventScroll:true})}
+  else if(person || source || category || section || mode==='videos' || location.hash==='#kind=fragment'){jumpResults();$('heading').focus({preventScroll:true})}
   if (indexAccess) { $('indexes').open=true; $('indexes').scrollIntoView(); $('indexes').querySelector('a').focus({preventScroll:true}); indexAccess=false; }
   if (linkedChapter) { openItem(linkedChapter); linkedChapter=''; }
 }
@@ -165,10 +166,10 @@ function hl(value) {
   }
   return html + safe(text.slice(offset));
 }
-function score(i,ts){let s=0;const contextual=mode==='videos'||$('scope').value==='context';for(const t of ts){if(i.titleIndex.includes(t))s+=12;else if(i.topicIndex.includes(t))s+=6;else if(contextual&&i.videoIndex.includes(t))s+=1;else return -1}return s}
-function countCats(){const m=new Map();for(const i of index)for(const c of i.cats||[])m.set(c,(m.get(c)||0)+1);return m}const counts=countCats();
+function score(i,ts){let s=0;const contextual=videoResults()||$('scope').value==='context';for(const t of ts){if(i.titleIndex.includes(t))s+=12;else if(i.topicIndex.includes(t))s+=6;else if(contextual&&i.videoIndex.includes(t))s+=1;else return -1}return s}
+function countCats(){const m=new Map();for(const i of fragments)for(const c of i.cats||[])m.set(c,(m.get(c)||0)+1);return m}const counts=countCats();
 function inSection(i,id){return i.cats?.some(c=>catMap.get(c)?.section===id)}
-const sectionCounts=new Map(db.sections.map(s=>[s.id,index.filter(i=>inSection(i,s.id)).length]));
+const sectionCounts=new Map(db.sections.map(s=>[s.id,fragments.filter(i=>inSection(i,s.id)).length]));
 const videoCounts=new Map(db.categories.map(c=>[c.id,videoIndex.filter(i=>i.cats.includes(c.id)).length]));
 const videoSectionCounts=new Map(db.sections.map(s=>[s.id,videoIndex.filter(i=>inSection(i,s.id)).length]));
 // The same scroll container lives in the rail and in the modal drawer.
@@ -219,10 +220,10 @@ function revealTopic(restore=false) {
   }
   panelTop = panel.scrollTop;
 }
-const availableTopics = db.categories.filter(c=>c.active!==false && counts.get(c.id));
+const availableTopics = db.categories.filter(c=>c.active!==false && videoCounts.get(c.id));
 function topicButton(row, isSection=false) {
   const attr = isSection ? 'data-section-select' : 'data-cat';
-  const label = isSection ? 'Все записи раздела' : row.name;
+  const label = isSection ? 'Все видеофрагменты раздела' : row.name;
   return `<button class="cat ${isSection?'sectionlink':row.parent?'child':''}" ${attr}="${safe(row.id)}"><span>${safe(label)}</span><small></small></button>`;
 }
 function branch(row, isSection=false) {
@@ -231,17 +232,16 @@ function branch(row, isSection=false) {
   const key = (isSection?'section:':'cat:') + row.id;
   return `<details data-branch="${safe(key)}" ${openBranches.has(key)?'open':''}><summary>${safe(row.name)} <small></small></summary>${topicButton(row,isSection)}${children.map(child=>branch(child)).join('')}</details>`;
 }
-let menuVideoCounts;
 function categories() {
-  if (!$('categories').childElementCount) $('categories').innerHTML = db.sections.map(row=>branch(row,true)).join('');
-  const videos = videoResults();
-  if (menuVideoCounts !== videos) {
-    menuVideoCounts = videos;
+  if (!$('categories').childElementCount) {
+    $('categories').innerHTML = db.sections.map(row=>branch(row,true)).join('');
     for (const button of panel.querySelectorAll('.cat')) {
-      const cat = button.dataset.cat;
-      const value = cat ? (videos?videoCounts:counts).get(cat) : (videos?videoSectionCounts:sectionCounts).get(button.dataset.sectionSelect);
-      button.querySelector('small').textContent = value;
-      if (button.previousElementSibling?.matches('summary')) button.previousElementSibling.querySelector('small').textContent = value;
+      const cat=button.dataset.cat;
+      const count=(cat ? counts.get(cat) : sectionCounts.get(button.dataset.sectionSelect)) || 0;
+      button.querySelector('small').textContent=count;
+      button.querySelector('small').setAttribute('aria-label','Видеофрагментов: '+count);
+      const summary=button.previousElementSibling;
+      if (summary?.matches('summary')) summary.querySelector('small').textContent=count;
     }
   }
   const chain = [];
@@ -268,24 +268,28 @@ function categories() {
   }
   revealTopic();
 }
-function clearFilters(){archive.activate(false);directoryOpen=false;person='';source='';clearTimeout(searchTimer);$('search').value='';$('kind').value='all';$('scope').value='topic';savedOnly=false;limit=24}
+function clearFilters(){archive.activate(false);directoryOpen=false;person='';source='';clearTimeout(searchTimer);$('search').value='';$('scope').value='topic';savedOnly=false;limit=24}
 function jumpResults() {
   if ($('topicDrawer').open) closeTopics();
   const target = $('topicPath').hidden ? $('heading') : $('topicPath');
   const offset = document.querySelector('header').offsetHeight + $('topicStrip').offsetHeight + 8;
   window.scrollBy({top:target.getBoundingClientRect().top - offset, behavior:'instant'});
 }
-function clearForTopic(){
-  const kind=$('kind').value;
-  clearFilters(); $('kind').value=kind;
+// A new collection starts with its own fragments. Explicit tab choices last within that collection.
+function selectTopic(cat, group, query=$('search').value) {
+  mode='items'; savedOnly=false; directoryOpen=false; source=''; person='';
+  category=cat; section=group; limit=24; expandedVideos.clear();
+  $('search').value=query;
+  categories(); render(true); jumpResults();
 }
-function setCategory(c){clearForTopic();category=c;section='';categories();render(true);jumpResults()}
-function setSection(s){clearForTopic();category='';section=s;categories();render(true);jumpResults()}
+function selectTab(next) {
+  mode=next; savedOnly=false; limit=24; expandedVideos.clear();
+  categories(); render(true);
+}
 function stats() {
-  const fragments = new Set(index.filter(i => i.type === 'fragment').map(i => i.id)).size;
   const entries = [
     [vidMap.size, 'Видео', '#mode=videos&sort=new'],
-    [fragments, countNoun(fragments, 'Видеофрагмент', 'Видеофрагмента', 'Видеофрагментов'), '#kind=fragment'],
+    [fragments.length, countNoun(fragments.length, 'Видеофрагмент', 'Видеофрагмента', 'Видеофрагментов'), '#kind=fragment'],
     [availableTopics.length, countNoun(availableTopics.length, 'Тематическая категория', 'Тематические категории', 'Тематических категорий'), 'topics/'],
     [publicPeople.length, countNoun(publicPeople.length, 'Личность', 'Личности', 'Личностей'), '#directory=people']
   ];
@@ -334,7 +338,7 @@ function keywordButton(item,k) {
 const favoriteButton = RamaFavorites.button;
 function videoCard(item) {
   const id = safe(item.id), video = item.v;
-  const records = (chapters.get(video.id) || []).filter(row => row.type !== 'service');
+  const records = (chapters.get(video.id) || []).filter(row => row.type === 'fragment');
   return `<article class="result video-record">
     <h3><a href="video/${encodeURIComponent(video.id)}/">${hl(video.title)}</a></h3>
     ${views[layoutTab()] === 'text' ? '' : `<button class="thumb-link" data-open="${id}" aria-label="Смотреть полное видео">${thumbnail(video.id)}</button>`}
@@ -486,9 +490,14 @@ function paintResults(append=false) {
     : `Найдено: ${last.length.toLocaleString('ru-RU')}`;
   const start = append ? results.childElementCount : 0;
   const html = rows.slice(start,visible).map(row => eventGroups ? archiveGroupCard(row) : grouped ? groupCard(row) : row.id.startsWith('video:') ? videoCard(row) : card(row)).join('');
+  const relatedVideos = category ? videoCounts.get(category) : section ? videoSectionCounts.get(section) :
+    person ? people.get(person)?.videos.size : 0;
+  const noChapters = !savedOnly && !videoResults() && !$('search').value && relatedVideos &&
+    (category ? !counts.get(category) : section ? !sectionCounts.get(section) : !people.get(person)?.items.size);
   if (append) results.insertAdjacentHTML('beforeend',html);
-  else results.innerHTML = html ||
-    `<div class="empty"><strong>${savedOnly ? 'В избранном пока нет подходящих материалов.' : 'По выбранным условиям ничего не найдено.'}</strong><p>Измените запрос или снимите ограничения.</p><button class="subtle" data-clear-filters>Снять ограничения</button></div>`;
+  else results.innerHTML = html || (noChapters
+    ? `<div class="empty"><strong>Для этой подборки отдельные видеофрагменты не размечены.</strong><p><button class="subtle" data-related-videos>Показать видео (${relatedVideos})</button></p></div>`
+    : `<div class="empty"><strong>${savedOnly ? 'В избранном пока нет подходящих материалов.' : 'По выбранным условиям ничего не найдено.'}</strong><p>Измените запрос или снимите ограничения.</p><button class="subtle" data-clear-filters>Снять ограничения</button></div>`);
   $('more').hidden = rows.length <= visible;
   observeVideoRows(results);
 }
@@ -505,6 +514,7 @@ $('groupBy').onchange = e => {
   paintResults();
 };
 $('results').addEventListener('click', event => {
+  if (event.target.closest('[data-related-videos]')) { selectTab('videos'); jumpResults(); return }
   const button = event.target.closest('.collapse-record');
   if (!button) return;
   const details = button.closest('details');
@@ -559,7 +569,6 @@ function filterChips() {
     ['source',vidMap.get(source)?.title], ['person', person], ['category',catMap.get(category)?.name],
     ['section',db.sections.find(s => s.id === section)?.name],
     ['search',$('search').value],
-    ['kind',mode === 'items' && !savedOnly && $('kind').value !== 'all' && $('kind').selectedOptions[0].textContent],
     ['scope',mode === 'items' && $('scope').value === 'context' && $('scope').selectedOptions[0].textContent]
   ].filter(([,label]) => label);
   $('activeFilters').innerHTML = filters.map(([key,label]) => `<button class="chip" data-remove="${key}" aria-label="Снять фильтр: ${safe(label)}">${safe(label)} ×</button>`).join(' ');
@@ -577,7 +586,6 @@ $('activeFilters').onclick = e => {
   if (key === 'source') source='';
   if (key === 'search') $('search').value='';
   if (key === 'scope') $('scope').value='topic';
-  if (key === 'kind') $('kind').value='all';
   limit=24; categories(); render(true);
 };
 function render(navigate=false){
@@ -610,34 +618,64 @@ function render(navigate=false){
   }
   $('peopleNav').removeAttribute('aria-current');
   const selectedPerson=people.get(person);
-  const ts=tokens($('search').value),kind=$('kind').value,sort=$('sort').value;
+  const ts=tokens($('search').value),sort=$('sort').value;
   const full = videoResults();
-  let pool = full ? videoIndex : index;
+  let pool = full ? videoIndex : fragments;
   if (savedOnly) pool = [...index,...videoIndex].filter(i=>RamaFavorites.ids.has(i.id));
   function matches(i) {
     return (!source || i.video===source)
       && (!selectedPerson || (i.id.startsWith('video:') ? selectedPerson.videos.has(i.video) : selectedPerson.items.has(i.id)))
       && (!category || i.cats?.includes(category)) && (!section || inSection(i,section));
   }
-  let list = pool.filter(i=>matches(i) && (savedOnly || full || kind==='all' || i.type===kind)
-    && (savedOnly || full || i.type!=='service' || selectedPerson || ts.length))
+  let list = pool.filter(matches)
     .map(i=>({i,s:score(i,ts)})).filter(row=>row.s>=0);
   let sortedByEvent=false;
   if (archive.enabled) {
     if (full) {
-      const rows = archive.filter(index.filter(matches).map(i=>({i})));
+      const selected = new Map(list.map(row=>[row.i.video,row]));
+      const rows = archive.filter(index.filter(i=>selected.has(i.video) && matches(i)).map(i=>({i})),true);
       const eventOrder = archive.sortRows(rows,sort);
       const allowed = new Set(rows.map(row=>row.i.video));
-      const selected = new Map(list.map(row=>[row.i.video,row]));
-      list = [...allowed].filter(id=>selected.has(id)).map(id=>selected.get(id));
+      list = [...allowed].map(id=>selected.get(id));
       sortedByEvent = eventOrder;
     } else list = archive.filter(list);
   }
-  if(!sortedByEvent && !(archive.enabled && !full && archive.sortRows(list,sort)))list.sort((a,b)=>sort==='old'?String(a.i.v.date).localeCompare(String(b.i.v.date))||((a.i.seconds??0)-(b.i.seconds??0)):sort==='new'?String(b.i.v.date).localeCompare(String(a.i.v.date))||((a.i.seconds??0)-(b.i.seconds??0)):b.s-a.s||String(b.i.v.date).localeCompare(String(a.i.v.date))||((a.i.seconds??0)-(b.i.seconds??0)));last=list.map(x=>x.i);$('heading').textContent=savedOnly?'Избранное':source?vidMap.get(source).title:person?person:category?catMap.get(category)?.name:section?db.sections.find(s=>s.id===section)?.name:full?'Все видео':kind==='fragment'?'Все видеофрагменты':'Все записи каталога';$('count').textContent=`Найдено: ${last.length.toLocaleString('ru-RU')}`;$('modeLabel').textContent=savedOnly?'ЛИЧНАЯ КОЛЛЕКЦИЯ':mode==='videos'?'ВИДЕО':'КАТАЛОГ';groupedResults=undefined;paintResults();$('fragments').classList.toggle('active',!savedOnly&&mode==='items');$('videos').classList.toggle('active',!savedOnly&&mode==='videos');$('kind').disabled=mode==='videos'||savedOnly;$('scope').disabled=mode==='videos';$('savedCount').textContent=RamaFavorites.ids.size?'('+RamaFavorites.ids.size+')':'';filterChips();const p=new URLSearchParams();archive.write(p);if(source)p.set('source',source);if(person)p.set('person',people.get(person).id);if(savedOnly)p.set('saved','1');if($('search').value)p.set('q',$('search').value);if(category)p.set('cat',category);if(section)p.set('section',section);if(mode==='videos')p.set('mode',mode);if(kind!=='all'&&mode==='items')p.set('kind',kind);if(sort!=='relevance')p.set('sort',sort);if($('scope').value==='context')p.set('scope','context');const hash=p.size?'#'+p:'';
-if(location.hash!==hash){
-  const method=navigate===true?'pushState':'replaceState';
-  try{history[method](null,'',location.pathname+location.search+hash)}catch{}
-}}
+  if(!sortedByEvent && !(archive.enabled && !full && archive.sortRows(list,sort)))list.sort((a,b)=>sort==='old'?String(a.i.v.date).localeCompare(String(b.i.v.date))||((a.i.seconds??0)-(b.i.seconds??0)):sort==='new'?String(b.i.v.date).localeCompare(String(a.i.v.date))||((a.i.seconds??0)-(b.i.seconds??0)):b.s-a.s||String(b.i.v.date).localeCompare(String(a.i.v.date))||((a.i.seconds??0)-(b.i.seconds??0)));
+  last=list.map(x=>x.i);
+  const collectionTitle = category ? catMap.get(category)?.name : db.sections.find(s=>s.id===section)?.name;
+  $('heading').textContent=savedOnly ? 'Избранное' : vidMap.get(source)?.title || person || collectionTitle ||
+    (full ? 'Все видео' : 'Все видеофрагменты');
+  $('modeLabel').textContent=savedOnly ? 'ЛИЧНАЯ КОЛЛЕКЦИЯ' : full ? 'ВИДЕО' : 'КАТАЛОГ';
+  groupedResults=undefined;
+  paintResults();
+  for (const [id,active] of [['fragments', !savedOnly && !full], ['videos', full]]) {
+    $(id).classList.toggle('active',active);
+    $(id).setAttribute('aria-pressed',String(active));
+  }
+  $('kind').value=full?'video':'fragment';
+  $('kind').disabled=savedOnly;
+  $('scope').disabled=full;
+  $('savedCount').textContent=RamaFavorites.ids.size?'('+RamaFavorites.ids.size+')':'';
+  filterChips();
+  const p=new URLSearchParams();
+  archive.write(p);
+  if(source) p.set('source',source);
+  if(person) p.set('person',people.get(person).id);
+  if(savedOnly) p.set('saved','1');
+  if($('search').value) p.set('q',$('search').value);
+  if(category) p.set('cat',category);
+  if(section) p.set('section',section);
+  if(full) p.set('mode','videos');
+  if(sort!=='relevance') p.set('sort',sort);
+  if($('scope').value==='context') p.set('scope','context');
+  // The statistics link also scrolls to results on an otherwise unfiltered home page.
+  if(!p.size && location.hash==='#kind=fragment') p.set('kind','fragment');
+  const hash=p.size?'#'+p:'';
+  if(location.hash!==hash){
+    const method=navigate===true?'pushState':'replaceState';
+    try{history[method](null,'',location.pathname+location.search+hash)}catch{}
+  }
+}
 function reset(){
   for (const branch of panel.querySelectorAll('details[open]')) branch.open=false;
   openBranches.clear();
@@ -705,18 +743,17 @@ function closeDetail() {
   }
 }
 $('detail').addEventListener('cancel',e=>{e.preventDefault();closeDetail()});
-$('close').onclick=closeDetail;$('detail').addEventListener('close',()=>$('detailContent').innerHTML='');document.addEventListener('click',e=>{const place=e.target.closest('[data-event-place]');if(place){if($('detail').open)$('detail').close();archive.toggleCity(place.dataset.eventPlace);return}const b=e.target.closest('[data-cat],[data-section-select],[data-open],[data-query],[data-clear-filters]');if(!b)return;if(b.dataset.clearFilters!==undefined){clearInPlace();return}if(b.dataset.cat!==undefined){setCategory(b.dataset.cat);return}if(b.dataset.sectionSelect!==undefined){setSection(b.dataset.sectionSelect);return}if(b.dataset.open)openItem(b.dataset.open);if(b.dataset.query){if($('detail').open)$('detail').close();clearFilters();$('search').value=b.dataset.query.includes(' ')?'"'+b.dataset.query+'"':b.dataset.query;category='';section='';mode='items';categories();render(true);jumpResults()}});
+$('close').onclick=closeDetail;$('detail').addEventListener('close',()=>$('detailContent').innerHTML='');document.addEventListener('click',e=>{const place=e.target.closest('[data-event-place]');if(place){if($('detail').open)$('detail').close();archive.toggleCity(place.dataset.eventPlace);return}const b=e.target.closest('[data-cat],[data-section-select],[data-open],[data-query],[data-clear-filters]');if(!b)return;if(b.dataset.clearFilters!==undefined){clearInPlace();return}if(b.dataset.cat!==undefined){selectTopic(b.dataset.cat,'');return}if(b.dataset.sectionSelect!==undefined){selectTopic('',b.dataset.sectionSelect);return}if(b.dataset.open)openItem(b.dataset.open);if(b.dataset.query){if($('detail').open)$('detail').close();selectTopic('','',b.dataset.query.includes(' ')?'"'+b.dataset.query+'"':b.dataset.query)}});
 $('quick').onclick = e => {
   const link = e.target.closest('a');
   if (!link || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
   e.preventDefault();
   const params=new URLSearchParams(link.hash.slice(1));
   if (params.has('directory')) {showDirectory(); return}
-  mode='items'; $('kind').value='all';
-  if (params.has('cat')) setCategory(params.get('cat')); else setSection(params.get('section'));
+  selectTopic(params.get('cat') || '',params.get('section') || '');
 };
-$('search').oninput=()=>{limit=24;clearTimeout(searchTimer);searchTimer=setTimeout(render,130)};$('search').onkeydown=e=>{if(e.key==='Enter'){render();jumpResults()}};$('clear').onclick=()=>{$('search').value='';limit=24;render();$('search').focus()};$('kind').onchange=()=>{expandedVideos.clear();limit=24;categories();render(true)};
-$('sort').onchange=$('scope').onchange=()=>{limit=24;render()};$('more').onclick=()=>{limit+=24;paintResults(true)};$('home').onclick=$('reset').onclick=reset;$('clearFilters').onclick=clearInPlace;$('saved').onclick=()=>{const was=savedOnly;clearFilters();category='';section='';mode='items';$('sort').value='relevance';savedOnly=!was;categories();render(true);jumpResults()};$('fragments').onclick=()=>{mode='items';savedOnly=false;$('kind').value='all';limit=24;categories();render(true)};$('videos').onclick=()=>{expandedVideos.clear();mode='videos';savedOnly=false;$('kind').value='all';limit=24;categories();render(true)};$('theme').onclick=()=>{document.body.classList.toggle('light');try{localStorage.setItem('rama-theme',document.body.classList.contains('light')?'light':'dark')}catch{}};const mq=matchMedia('(max-width:1023px), (max-height:500px) and (pointer:coarse)');
+$('search').oninput=()=>{limit=24;clearTimeout(searchTimer);searchTimer=setTimeout(render,130)};$('search').onkeydown=e=>{if(e.key==='Enter'){render();jumpResults()}};$('clear').onclick=()=>{$('search').value='';limit=24;render();$('search').focus()};$('kind').onchange=()=>selectTab($('kind').value==='video'?'videos':'items');
+$('sort').onchange=$('scope').onchange=()=>{limit=24;render()};$('more').onclick=()=>{limit+=24;paintResults(true)};$('home').onclick=$('reset').onclick=reset;$('clearFilters').onclick=clearInPlace;$('saved').onclick=()=>{const was=savedOnly;clearFilters();category='';section='';mode='items';$('sort').value='relevance';savedOnly=!was;categories();render(true);jumpResults()};$('fragments').onclick=()=>selectTab('items');$('videos').onclick=()=>selectTab('videos');$('theme').onclick=()=>{document.body.classList.toggle('light');try{localStorage.setItem('rama-theme',document.body.classList.contains('light')?'light':'dark')}catch{}};const mq=matchMedia('(max-width:1023px), (max-height:500px) and (pointer:coarse)');
 let topicOpener;
 new ResizeObserver(() => revealTopic()).observe(panel);
 function drawerExpanded(value) {
@@ -766,8 +803,7 @@ $('topicPath').onclick=e=>{
   if (!link || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
   e.preventDefault();
   const params=new URLSearchParams(link.hash.slice(1));
-  if (params.has('cat')) setCategory(params.get('cat'));
-  else setSection(params.get('section'));
+  selectTopic(params.get('cat') || '',params.get('section') || '');
 };
 $('currentTopic').onclick=e=>openTopics(e.currentTarget);
 $('drawerClose').onclick=closeTopics;
