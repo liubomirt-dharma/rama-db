@@ -61,7 +61,7 @@ jobs:
       - name: Verify published masthead resources on GitHub Pages
         run: |
           base="https://liubomirt-dharma.github.io/rama-db/"
-          for file in assets/masthead.css assets/rama-archer.webp assets/rama-leaves.webp; do
+          for file in assets/masthead.css assets/rama-archer.webp; do
             # Branch-based Pages can finish publishing after the artifact build.
             url="${base}${file}?revision=${GITHUB_SHA}"
             for attempt in {1..20}; do

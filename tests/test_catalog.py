@@ -33,7 +33,8 @@ class Catalog(unittest.TestCase):
         cls.url = os.environ.get("RAMA_TEST_URL", f"http://127.0.0.1:{server.server_port}/")
         pw = sync_playwright().start()
         cls.addClassCleanup(pw.stop)
-        cls.browser = pw.chromium.launch(executable_path=shutil.which("chromium"))
+        cls.browser = (pw.webkit.launch() if os.environ.get("RAMA_TEST_BROWSER") == "webkit"
+                       else pw.chromium.launch(executable_path=shutil.which("chromium")))
         cls.addClassCleanup(cls.browser.close)
 
     def setUp(self):
@@ -54,7 +55,7 @@ class Catalog(unittest.TestCase):
         self.assertEqual(self.errors, [])
 
     def count(self):
-        return int(re.sub(r"\D", "", self.page.locator("#count").inner_text()))
+        return int(re.sub(r"\D", "", self.page.locator("#count").inner_text().split("·")[0]))
 
     def test_catalog_entry_links_and_responsive_indexes(self):
         p = self.page
@@ -724,11 +725,11 @@ class Catalog(unittest.TestCase):
                             ancestor.locator(":scope > summary").click()
                     button.click()
                     expect(p.locator("#topicDrawer")).to_be_hidden()
-                    expect(p.locator("#videos")).to_have_attribute("aria-pressed","true")
-                    expect(p.locator("#results")).to_have_attribute("data-layout","text")
+                    expect(p.locator("#fragments")).to_have_attribute("aria-pressed","true")
+                    expect(p.locator("#results")).to_have_attribute("data-layout",p.evaluate("localStorage.getItem('rama-layout-items') || 'list'"))
                     expect(p.locator("#sort")).to_have_value("new")
                     expect(p.locator("#topicPath")).to_be_in_viewport()
-                    self.assertEqual(self.count(), len({i["video"] for i in self.items if key in i["cats"]}))
+                    self.assertEqual(self.count(), sum(i["type"]=="fragment" and key in i["cats"] for i in self.items))
                     if width < 1024:
                         p.locator("#currentTopic").click()
                     self.assertTrue(button.evaluate("""b=>{
@@ -738,17 +739,17 @@ class Catalog(unittest.TestCase):
                     if width < 1024:
                         p.locator("#drawerClose").click()
                 p.reload()
-                expect(p.locator("#videos")).to_have_attribute("aria-pressed","true")
-                p.locator("#fragments").click()
+                expect(p.locator("#fragments")).to_have_attribute("aria-pressed","true")
+                p.locator("#videos").click()
                 expect(p.locator("#heading")).to_have_text("Кшатрии и подварны кшатриев")
-                self.assertEqual(self.count(), sum(i["type"]=="fragment" and "kshatriyas" in i["cats"] for i in self.items))
+                self.assertEqual(self.count(), len({i["video"] for i in self.items if "kshatriyas" in i["cats"]}))
                 p.go_back()
-                expect(p.locator("#videos")).to_have_attribute("aria-pressed","true")
+                expect(p.locator("#fragments")).to_have_attribute("aria-pressed","true")
                 p.go_back()
-                expect(p.locator("#videos")).to_have_attribute("aria-pressed","true")
+                expect(p.locator("#fragments")).to_have_attribute("aria-pressed","true")
                 self.assertIn("cat=guru",p.url)
                 p.go_forward()
-                expect(p.locator("#videos")).to_have_attribute("aria-pressed","true")
+                expect(p.locator("#fragments")).to_have_attribute("aria-pressed","true")
                 self.assertIn("cat=kshatriyas",p.url)
                 p.go_forward()
                 p.locator("#topicPath a").last.click()
@@ -772,7 +773,7 @@ class Catalog(unittest.TestCase):
         expect(p.locator("#sort")).to_have_value("old")
         p.goto(self.url+"#cat=guru&mode=videos&q=гуру&scope=context&sort=old")
         p.locator('#quick [href="#cat=gita"]').click()
-        expect(p.locator("#videos")).to_have_attribute("aria-pressed","true")
+        expect(p.locator("#fragments")).to_have_attribute("aria-pressed","true")
         expect(p.locator("#scope")).to_have_value("context")
         expect(p.locator("#search")).to_have_value("гуру")
         p.go_back()
@@ -808,8 +809,11 @@ class Catalog(unittest.TestCase):
                     for details in button.locator("xpath=ancestor::details").all():
                         if not details.evaluate("d => d.open"):
                             details.locator(":scope > summary").click()
-                    self.assertEqual(int(button.locator("small").inner_text()), len(expected))
                     button.click()
+                    expect(page.locator("#fragments")).to_have_attribute("aria-pressed","true")
+                    if video_mode:
+                        page.locator("#videos").click()
+                    self.assertEqual(int(button.locator("small").inner_text()), len(expected))
                     expect(page.locator("#videos" if video_mode else "#fragments")).to_have_attribute("aria-pressed","true")
                     expect(page.locator("#heading")).to_have_text(row["name"])
                     self.assertEqual(self.count(), len(expected))
@@ -909,25 +913,67 @@ class Catalog(unittest.TestCase):
         button.click()
         self.assertEqual(p.evaluate("scrollY"),p.evaluate("window.beforeRemoval"))
 
-    def test_all_videos_button_colors(self):
+    def test_header_navigation_and_focus(self):
         p = self.page
-        button = p.locator("#allVideos")
-        for light in (False,True):
-            if light:
-                p.locator("#theme").click()
-            before = button.bounding_box()
-            button.hover()
-            expect(button).to_have_css("background-color","rgb(255, 255, 255)")
-            expect(button).to_have_css("color","rgb(0, 0, 0)")
-            self.assertEqual(before,button.bounding_box())
-            p.mouse.move(5,5)
-            expect(button).to_have_css("background-color","rgb(237, 191, 121)")
-        phone = self.browser.new_page(is_mobile=True,has_touch=True,viewport={"width":390,"height":844})
-        self.addCleanup(phone.context.close)
-        phone.goto(self.url)
-        phone.locator("#allVideos").tap()
-        expect(phone.locator("#allVideos")).to_have_css("background-color","rgb(237, 191, 121)")
-        expect(phone.locator("#allVideos")).to_have_attribute("aria-current","page")
+        for theme in ("dark","light"):
+            p.evaluate("v=>localStorage.setItem('rama-theme',v)",theme)
+            for width in (320,360,390,430,768,1024,1280,1440,1920):
+                with self.subTest(theme=theme,width=width):
+                    p.set_viewport_size({"width":width,"height":900})
+                    p.goto(self.url+"#cat=guru")
+                    p.reload()
+                    heading = p.locator("#heading")
+                    expect(heading).to_be_focused()
+                    offset = p.evaluate("document.querySelector('header').offsetHeight + document.querySelector('#topicStrip').offsetHeight")
+                    self.assertAlmostEqual(p.locator("#topicPath").bounding_box()["y"], offset+8, delta=2)
+                    expect(heading).to_have_css("outline-style","none")
+                    expect(p.locator("#topicPath")).to_be_in_viewport()
+                    self.assertEqual(p.evaluate("document.documentElement.scrollWidth"),width)
+                    p.keyboard.press("Tab")
+                    expect(p.locator("#shareTopic")).to_be_focused()
+                    self.assertNotEqual(p.locator(":focus").evaluate("el=>getComputedStyle(el).outlineStyle"),"none")
+                    p.keyboard.press("Shift+Tab")
+                    for link in ("#allVideos","#allFragments"):
+                        button = p.locator(link)
+                        expect(button).to_be_in_viewport()
+                        before = button.bounding_box()
+                        self.assertGreaterEqual(min(before["height"],before["width"]),44)
+                        button.hover()
+                        expect(button).to_have_css("color","rgb(255, 207, 121)")
+                        expect(button).to_have_css("background-color","rgba(0, 0, 0, 0)")
+                        self.assertEqual(button.bounding_box(),before)
+                    self.assertEqual(p.locator(".rama-brand").evaluate("a=>getComputedStyle(a,'::after').content"),"none")
+
+    def test_mobile_fragment_navigation(self):
+        p = self.browser.new_page(is_mobile=True,has_touch=True,viewport={"width":390,"height":844})
+        self.addCleanup(p.context.close)
+        origin = urlsplit(self.url).netloc
+        p.route("**/*", lambda r:r.continue_() if urlsplit(r.request.url).netloc==origin else r.abort())
+        for route in ("#cat=guru&mode=videos&sort=old","#person=radha-vrindavana","#section=war","#q=Кришна"):
+            p.goto(self.url+route)
+            p.reload()
+            expect(p.locator("#heading")).to_have_css("outline-style","none")
+            p.locator("#allFragments").tap()
+            expect(p.locator("#allFragments")).to_have_attribute("aria-current","page")
+            expect(p.locator("#fragments")).to_have_attribute("aria-pressed","true")
+            self.assertEqual(p.url,self.url+"#kind=fragment")
+            self.assertEqual(p.locator("#search").input_value(),"")
+            self.assertEqual(p.locator("#activeFilters button").count(),0)
+            self.assertEqual(p.locator("#stats a").nth(1).get_attribute("href"),"#kind=fragment")
+            rows = [i for i in self.items if i["type"]=="fragment"]
+            total = p.locator("#count").inner_text().replace("\xa0","")
+            self.assertIn(str(len(rows)),total)
+            self.assertIn(f"{len({i['video'] for i in rows})} видео",total)
+            p.locator("#layouts [data-layout=text]").tap()
+            p.locator("#allVideos").tap()
+            expect(p.locator("#allVideos")).to_have_attribute("aria-current","page")
+            p.go_back()
+            expect(p.locator("#results")).to_have_attribute("data-layout","text")
+            p.locator("#stats a").nth(1).tap()
+            expect(p.locator("#heading")).to_be_in_viewport()
+            p.locator("#mobileHome").tap()
+            self.assertEqual(p.url,self.url)
+            expect(p.locator("#allFragments")).not_to_have_attribute("aria-current","page")
 
     def test_filters_and_storage(self):
         p = self.page
@@ -1026,6 +1072,8 @@ class Catalog(unittest.TestCase):
         if not war.evaluate("d=>d.open"):
             war.locator(":scope > summary").click()
         p.locator("#categories [data-cat=mobilization]").click()
+        expect(p.locator("#fragments")).to_have_class("active")
+        p.locator("#videos").click()
         expect(p.locator("#videos")).to_have_class("active")
         expected = {i["video"] for i in self.items if "mobilization" in i["cats"]}
         self.assertEqual(ids(), expected)

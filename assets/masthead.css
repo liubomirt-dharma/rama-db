@@ -1,6 +1,7 @@
 /* Both page templates use the same artwork and live, scalable lettering. */
 header:has(.rama-brand) {
-  background:linear-gradient(100deg,#003145 0% 35%,#092a36 56%,#111c21 83%);
+  --masthead-end:#111b1e;
+  background:linear-gradient(90deg,#003145 0% 22%,#092a36 50%,var(--masthead-end) 90%);
   color:#f5efdc;
 }
 .headerinner,.seo-page .index-header {
@@ -20,26 +21,16 @@ header:has(.rama-brand) {
   height:clamp(120px,9vw,140px);
   text-decoration:none;
 }
-.rama-brand::before,.rama-brand::after {
+.rama-brand::before {
   content:"";
   align-self:stretch;
   background-repeat:no-repeat;
   background-size:contain;
-}
-.rama-brand::before {
   background-image:url("rama-archer.webp");
   background-position:left center;
   mask-image:linear-gradient(90deg,#000 92%,transparent);
   width:100%;
   max-width:calc(clamp(120px,9vw,140px) * 1.50);
-}
-.rama-brand::after {
-  background-image:url("rama-leaves.webp");
-  width:min(100%,125px);
-  justify-self:center;
-  background-size:cover;
-  background-position:right center;
-  mask-image:linear-gradient(90deg,transparent,#000 36%,#000 72%,transparent);
 }
 .rama-title {
   color:#ffcb55;
@@ -50,14 +41,32 @@ header:has(.rama-brand) {
 }
 .rama-title span,.rama-title strong {display:block}
 .rama-title strong {font-size:2.2em;line-height:1.05;letter-spacing:.025em;color:#ffc03c}
-.headerinner nav {color:#f2eee4}
-.headerinner nav button,.headerinner #indexMenu summary,.index-header nav a {color:inherit}
-.headerinner nav button:hover,.headerinner #indexMenu[open] summary {color:#ffcf79}
+.headerinner nav {color:#f2eee4;gap:clamp(2px,.6vw,12px);flex:none}
+.headerinner .nav-item {
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  min-width:44px;
+  min-height:44px;
+  padding:4px clamp(3px,.45vw,8px);
+  color:inherit;
+  background:transparent;
+  border:0;
+  font:650 14px/1.25 system-ui,sans-serif;
+  text-align:center;
+  text-decoration:none;
+}
+.headerinner .nav-item:is(:focus-visible,:active,[aria-current]),.headerinner #indexMenu[open] summary {color:#ffcf79}
+.headerinner .nav-item:focus-visible,.headerinner #theme:focus-visible {outline:2px solid #ffcf79;outline-offset:-2px}
+@media (hover:hover) {
+  .headerinner .nav-item:hover {color:#ffcf79}
+}
+.index-header nav a {color:inherit}
 .headerinner #indexMenu div {color:var(--text)}
 .headerinner #theme {background:#182d36;border-color:#56717b}
 .rama-brand:focus-visible,.index-header a:focus-visible {outline:2px solid #ffcf79;outline-offset:-2px}
 @media(max-width:1023px) {
-  .rama-brand {height:88px;flex-basis:62%}
+  .rama-brand {height:88px;flex-basis:55%}
   .rama-brand::before {max-width:132px}
   .rama-title {font-size:15px}
 }
@@ -67,5 +76,5 @@ header:has(.rama-brand) {
   .rama-brand::before {max-width:96px}
   .rama-title {font-size:12px}
   .rama-title strong {font-size:2em}
-  .headerinner nav,.seo-page .index-header nav {justify-self:center;gap:6px;padding-block:2px}
+  .headerinner nav,.seo-page .index-header nav {justify-self:center;justify-content:center;max-width:100%;flex-wrap:wrap;gap:2px;padding-block:2px}
 }

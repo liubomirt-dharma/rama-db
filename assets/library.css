@@ -18,16 +18,6 @@
 body {font-size: 16px}
 body.light {--bg:#f7f5ed; --surface:#fffdf7; --surface2:#edece2; --line:#cdcfc2; --gold:#80531c; --muted:#505f5b; --text:#192c2a; --selected:#f1e4c9; --hover:#f4f2e8}
 
-.all-videos {display:inline-flex; align-items:center; justify-content:center; min-height:44px; background:#edbf79; color:#000; transition:background-color 180ms ease; font-size:15px; font-weight:700; padding:8px 15px; border-radius:8px; white-space:nowrap}
-#allVideos {color:#000}
-.all-videos[aria-current] {box-shadow:inset 0 0 0 2px currentColor}
-@media (hover:hover) and (pointer:fine) {
-  #allVideos:hover {background:#fff}
-}
-#allVideos:active {background:#f7d9a8}
-@media (prefers-reduced-motion:reduce) {
-  #allVideos {transition:none}
-}
 #theme {min-width:44px; min-height:44px}
 .hero {display:block; border:0; background:none; padding:0; overflow:visible; margin-top:20px}
 .feature {display:grid; grid-template-columns:1fr 1fr; background:var(--hero-bg); color:var(--hero-text); border-radius:15px; overflow:hidden}
@@ -109,7 +99,6 @@ body:has(#topicDrawer[open]) {overflow:hidden}
   .toolbar #filterToggle {margin-top:6px}
 }
 @media(max-width:580px) {
-  .all-videos {font-size:14px; padding:6px 9px}
   .feature {display:flex; flex-direction:column}
   .hero {margin-top:12px}
   .hero-copy {width:100%; padding:16px}
@@ -126,7 +115,6 @@ body:has(#topicDrawer[open]) {overflow:hidden}
 }
 @media(max-width:700px) and (min-width:581px) {.hero-copy{padding:20px}.hero h1{font-size:36px}}
 
-.play-icon {width:0; height:0; border-block:5px solid transparent; border-left:8px solid currentColor; margin-right:7px}
 .hero .hero-copy .searchhelp {font-size:13px; line-height:1.45}
 .stats {min-height:calc(clamp(22px,2.2vw,32px)*1.1 + 32px)}
 .workspace {min-height:60vh}
@@ -214,6 +202,8 @@ footer nav {flex-wrap:wrap;max-width:100%;overflow-wrap:anywhere}
 #peopleList small,#categories small {flex:none}
 #categoryPanel .cat {max-width:100%;min-width:0}
 #categoryPanel .cat span,#categoryPanel summary {min-width:0;hyphens:auto;word-break:normal;overflow-wrap:break-word}
+/* These reading destinations receive programmatic focus after navigation. */
+:is(#heading,#peopleTitle,#detailTitle)[tabindex="-1"]:focus {outline:none}
 .toolbar {display:block;margin-bottom:8px}
 .toolbar h2,#topicPath {min-width:0;hyphens:auto;word-break:normal;overflow-wrap:break-word}
 .toolbar p#count {margin-top:4px}
@@ -242,10 +232,9 @@ a.stat:focus-visible,a.stat:hover span {color:var(--gold);text-decoration:underl
 .stat {min-width:0;flex-wrap:wrap}
 
 #indexMenu {position:relative;border:0;padding:0}
-#indexMenu summary {display:flex;align-items:center;gap:5px;min-height:44px;padding:6px;list-style:none;font-size:14px}
+#indexMenu summary {gap:4px;list-style:none}
 #indexMenu summary::-webkit-details-marker {display:none}
 #indexMenu summary:focus-visible {outline:2px solid var(--gold);outline-offset:2px}
-#indexMenu[open] summary {color:var(--gold)}
 #indexMenu div {position:absolute;top:100%;right:0;z-index:6;min-width:230px;padding:5px;background:var(--surface);border:1px solid var(--line);border-radius:8px;box-shadow:0 8px 24px var(--shadow)}
 #indexMenu a,.drawer-indexes a {display:flex;align-items:center;min-height:44px;padding:5px 10px}
 #indexMenu a:hover {background:var(--hover)}

@@ -97,6 +97,13 @@ $('search').value=params.get('q')||'';category=catMap.has(params.get('cat'))?par
 archive.activate(archiveActive());archive.read(params);
 }
 readLocation();
+function hasResultsRoute() {
+  return person || source || category || section || savedOnly || $('search').value ||
+    mode==='videos' || location.hash==='#kind=fragment';
+}
+// Routed entries position the heading explicitly; the browser's saved pixel
+// offset can refer to a different viewport and cover it with the sticky header.
+if (hasResultsRoute()) history.scrollRestoration='manual';
 function focusRoutedView(){
   if ($('topicDrawer').open) closeTopics();
   if (directoryOpen) {
@@ -105,7 +112,7 @@ function focusRoutedView(){
     (link || $('peopleTitle')).focus({preventScroll:true});
     window.scrollTo({top:state?.directoryY || 0,behavior:'instant'});
   }
-  else if(person || source || category || section || mode==='videos' || location.hash==='#kind=fragment'){jumpResults();$('heading').focus({preventScroll:true})}
+  else if(hasResultsRoute()){jumpResults();$('heading').focus({preventScroll:true})}
   if (location.hash === '#indexes') {
     $('indexes').scrollIntoView();
     $('indexes').querySelector('a').focus({preventScroll:true});
@@ -287,10 +294,10 @@ function jumpResults() {
   const offset = document.querySelector('header').offsetHeight + $('topicStrip').offsetHeight + 8;
   window.scrollBy({top:target.getBoundingClientRect().top - offset, behavior:'instant'});
 }
-// Changing a topic filters the active tab.
+// A newly selected topic opens its fragments. Direct URLs retain their explicit tab.
 function selectTopic(cat, group, query=$('search').value) {
   savedOnly=false; directoryOpen=false; source=''; person='';
-  category=cat; section=group; limit=24; expandedVideos.clear();
+  mode='items'; category=cat; section=group; limit=24; expandedVideos.clear();
   $('search').value=query;
   categories(); render(true); jumpResults();
 }
@@ -310,9 +317,7 @@ function stats() {
     return `<a class="stat" href="${href}">${content}</a>`;
   }).join('');
   $('stats').querySelector('[href="#directory=people"]').onclick = $('peopleNav').onclick;
-  $('stats').addEventListener('click', e=>{
-    if (e.target.closest('a')?.hash === location.hash && location.hash && !directoryOpen) jumpResults();
-  });
+
   if(db.preview||!db.items.length){$('notice').hidden=false;$('notice').innerHTML='<strong>Предварительная версия.</strong> '+(db.items.length?'Загружен только небольшой проверяемый образец из таблицы. ':'База ещё не импортирована. ')+'Полная база появится после сборки с исходным Excel.'}}
 const layouts = ['list', 'grid', 'text'];
 function preference(key, fallback) {
@@ -499,7 +504,9 @@ function paintResults(append=false) {
   $('groupTools').hidden = videoResults() ? !rows.length : !grouped || !(eventGroups ? rows.length : rows.some(g => g.length > 1));
   $('count').textContent = grouping==='video'
     ? `Найдено: ${recordQuantity(last)} · ${rows.length} видео`
-    : `Найдено: ${last.length.toLocaleString('ru-RU')}`;
+    : !savedOnly && !videoResults()
+      ? `Найдено: ${recordQuantity(last)} · ${new Set(last.map(item=>item.video)).size} видео`
+      : `Найдено: ${last.length.toLocaleString('ru-RU')}`;
   const start = append ? results.childElementCount : 0;
   const html = rows.slice(start,visible).map(row => eventGroups ? archiveGroupCard(row) : grouped ? groupCard(row) : row.id.startsWith('video:') ? videoCard(row) : card(row)).join('');
   const relatedVideos = category ? videoCounts.get(category) : section ? videoSectionCounts.get(section) :
@@ -605,6 +612,9 @@ function render(navigate=false){
   clearTimeout(searchTimer);
   archive.activate(archiveActive());
   const collection = videoResults() && !category && !section && !person && !source && !$('search').value && !directoryOpen;
+  const fragmentsHome=location.hash==='#kind=fragment' && !navigate && !category && !section && !person && !source && !savedOnly && !directoryOpen && !$('search').value && !videoResults();
+  if (fragmentsHome) $('allFragments').setAttribute('aria-current','page');
+  else $('allFragments').removeAttribute('aria-current');
   if (collection) $('allVideos').setAttribute('aria-current','page');
   else $('allVideos').removeAttribute('aria-current');
   const shareTopic=$('shareTopic');
@@ -680,7 +690,7 @@ function render(navigate=false){
   if(sort!=='relevance') p.set('sort',sort);
   if($('scope').value==='context') p.set('scope','context');
   // The statistics link also scrolls to results on an otherwise unfiltered home page.
-  if(!p.size && location.hash==='#kind=fragment') p.set('kind','fragment');
+  if(!p.size && fragmentsHome) p.set('kind','fragment');
   const hash=p.size?'#'+p:(!navigate && location.hash==='#indexes'?'#indexes':'');
   if(location.hash!==hash){
     const method=navigate===true?'pushState':'replaceState';
@@ -764,7 +774,7 @@ $('quick').onclick = e => {
   selectTopic(params.get('cat') || '',params.get('section') || '');
 };
 $('search').oninput=()=>{limit=24;clearTimeout(searchTimer);searchTimer=setTimeout(render,130)};$('search').onkeydown=e=>{if(e.key==='Enter'){render();jumpResults()}};$('clear').onclick=()=>{$('search').value='';limit=24;render();$('search').focus()};$('kind').onchange=()=>selectTab($('kind').value==='video'?'videos':'items');
-$('sort').onchange=$('scope').onchange=()=>{limit=24;render()};$('more').onclick=()=>{limit+=24;paintResults(true)};$('home').onclick=$('reset').onclick=reset;$('clearFilters').onclick=clearInPlace;$('saved').onclick=()=>{const was=savedOnly;clearFilters();category='';section='';mode='items';$('sort').value='relevance';savedOnly=!was;categories();render(true);jumpResults()};$('fragments').onclick=()=>selectTab('items');$('videos').onclick=()=>selectTab('videos');$('theme').onclick=()=>{document.body.classList.toggle('light');try{localStorage.setItem('rama-theme',document.body.classList.contains('light')?'light':'dark')}catch{}};const mq=matchMedia('(max-width:1023px), (max-height:500px) and (pointer:coarse)');
+$('sort').onchange=$('scope').onchange=()=>{limit=24;render()};$('more').onclick=()=>{limit+=24;paintResults(true)};$('reset').onclick=reset;$('clearFilters').onclick=clearInPlace;$('saved').onclick=()=>{const was=savedOnly;clearFilters();category='';section='';mode='items';$('sort').value='relevance';savedOnly=!was;categories();render(true);jumpResults()};$('fragments').onclick=()=>selectTab('items');$('videos').onclick=()=>selectTab('videos');$('theme').onclick=()=>{document.body.classList.toggle('light');try{localStorage.setItem('rama-theme',document.body.classList.contains('light')?'light':'dark')}catch{}};const mq=matchMedia('(max-width:1023px), (max-height:500px) and (pointer:coarse)');
 let topicOpener;
 new ResizeObserver(() => revealTopic()).observe(panel);
 function drawerExpanded(value) {
@@ -832,14 +842,17 @@ $('filterToggle').onclick=()=>{
   const open=$('filterFields').classList.toggle('expanded');
   $('filterToggle').setAttribute('aria-expanded',String(open));
 };
-$('allVideos').onclick=e=>{
-  if (e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
+// A different hash uses the normal router. Reactivating the same collection
+// must also clear pending search input and return to the results heading.
+document.addEventListener('click', e=>{
+  const link=e.target.closest('#allFragments, #allVideos, #stats a');
+  if (!link || !link.hash || link.hash!==location.hash ||
+      !['#kind=fragment','#mode=videos&sort=new'].includes(link.hash) ||
+      e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
   e.preventDefault();
-  clearFilters(); category=''; section=''; mode='videos'; expandedVideos.clear();
-  $('sort').value='new'; categories(); render(true); jumpResults();
-  $('heading').focus({preventScroll:true});
-};
-$('mobileHome').onclick=()=>{reset();window.scrollTo(0,0)};
+  readLocation(); categories(); render(); focusRoutedView();
+});
+$('home').onclick=$('mobileHome').onclick=()=>{reset();window.scrollTo(0,0)};
 $('mobileSearch').onclick=()=>{if(directoryOpen)reset();$('search').scrollIntoView({block:'center'});$('search').focus({preventScroll:true})};
 $('mobileSaved').onclick=()=>$('saved').click();
 new ResizeObserver(([entry])=>{
