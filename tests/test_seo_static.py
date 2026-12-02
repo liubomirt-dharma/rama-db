@@ -1,4 +1,5 @@
 """Validate the files actually served by Pages, without running JavaScript."""
+from hashlib import sha256
 import json
 import os
 import re
@@ -158,7 +159,9 @@ class StaticSeo(unittest.TestCase):
                 self.assertTrue({"globalMenuToggle","globalMenuPanel","headerPeople","allVideos","allFragments"} <= doc.ids)
                 self.assertEqual(doc.links.count("https://docs.google.com/document/d/1vngO7l3ncHoQoQ11piaPDWIt6X3z3jQE9A6Z3QSBgzc/"),2 if path else 3)
                 resources = {urljoin(BASE+path,f) for f in doc.files}
-                self.assertIn(BASE+"assets/global-navigation.js", resources)
+                for asset in ("masthead.css", "global-navigation.js"):
+                    revision = sha256((ROOT/"assets"/asset).read_bytes()).hexdigest()[:12]
+                    self.assertIn(BASE+f"assets/{asset}?v={revision}", resources)
                 if path:
                     self.assertNotIn(BASE+"assets/catalog.js", resources)
                     self.assertNotIn(BASE+"assets/catalog-ui.js", resources)

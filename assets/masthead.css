@@ -141,23 +141,17 @@ header:has(.rama-brand) {
 @media (min-width:1024px) and (max-width:1250px) {
   .header-secondary .quote-link {max-width:17em}
 }
-.rama-art i {position:absolute;inset:0;pointer-events:none;background:inherit}
-.leaves-left {
-  clip-path:polygon(0 0,22% 0,22% 33%,10% 38%,10% 58%,0 58%);
-  mask-image:radial-gradient(ellipse 17% 22% at 4% 24%,#000 62%,transparent);
-  transform-origin:0% 46%;
+/* All four transparent plates share the original drawing's coordinate system. */
+.rama-art::before,.rama-art i {
+  position:absolute;inset:0;pointer-events:none;background: left center / contain no-repeat;
 }
-.leaves-lower {
-  clip-path:polygon(55% 78%,76% 78%,76% 100%,49% 100%,54% 92%);
-  mask-image:radial-gradient(ellipse 14% 13% at 62% 94%,#000 66%,transparent);
-  transform-origin:51% 100%;
+@media (prefers-reduced-motion:no-preference) {
+  .rama-art::before {content:"";background-image:url("rama-leaves-backdrop.webp")}
+  .rama-art .leaves-left {background-image:url("rama-leaves-upper.webp");transform-origin:0% 47%;will-change:transform}
+  .rama-art .leaves-lower {background-image:url("rama-leaves-lower.webp");transform-origin:51% 100%;will-change:transform}
+  .rama-art .crown-rays {background-image:url("rama-rays.webp");opacity:0;will-change:opacity}
 }
-.crown-rays {
-  clip-path:polygon(30% 0,55% 0,55% 19%,50% 19%,48% 16%,43% 15.5%,40% 16.5%,37% 18%,35% 21%,30% 24%);
-  mask-image:radial-gradient(ellipse 12% 6% at 43% 16%,#000 58%,transparent);
-  filter:brightness(1.32);opacity:0;
-}
-@media (hover:none),(prefers-reduced-motion:reduce) {.rama-art i{display:none}}
+@media (prefers-reduced-motion:reduce) {.rama-art i {display:none}}
 @media(min-width:1400px) {
   .headerinner nav.wide-row {display:grid;grid-template-columns:repeat(8,max-content);justify-content:end}
   .wide-row .header-secondary {display:contents}
@@ -169,9 +163,4 @@ header:has(.rama-brand) {
 }
 @media(max-width:359px) {
   #topicStrip .quote-link {max-width:73%}
-}
-/* Keep the masked raster on the same surface at rest and during a pointer interaction. */
-@media (hover:hover) and (pointer:fine) and (prefers-reduced-motion:no-preference) {
-  .rama-art .leaves-left,.rama-art .leaves-lower {will-change:transform}
-  .rama-art .crown-rays {will-change:opacity}
 }
