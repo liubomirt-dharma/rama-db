@@ -61,6 +61,7 @@ jobs:
         run: test -s "$RUNNER_TEMP/publication/artifact.tar"
 
       - name: Check anonymous access to the linked Google document
+        if: ${{ !cancelled() }}
         id: quotes
         run: |
           base='https://docs.google.com/document/d/1vngO7l3ncHoQoQ11piaPDWIt6X3z3jQE9A6Z3QSBgzc/'
@@ -68,6 +69,7 @@ jobs:
           export=$(curl -sSL --max-time 30 -o /dev/null -w '%{http_code} %{content_type} %{size_download}' "${base}export?format=txt")
           echo "result=page $page · text export $export" >> "$GITHUB_OUTPUT"
       - name: "Google Docs guest GET · ${{ steps.quotes.outputs.result }}"
+        if: ${{ !cancelled() }}
         env:
           RESULT: ${{ steps.quotes.outputs.result }}
         run: echo "Anonymous responses · $RESULT" >> "$GITHUB_STEP_SUMMARY"
