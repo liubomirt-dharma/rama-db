@@ -276,13 +276,8 @@ class SeoBrowser(unittest.TestCase):
         target=link.evaluate("a=>a.href")
         link.evaluate("a=>a.scrollIntoView({block:'center',behavior:'instant'})")
         expect(link).to_be_in_viewport()
-        p.evaluate("""window.touchTrace=[]; for (const type of ['touchstart','touchend','click'])
-            document.addEventListener(type,e=>touchTrace.push([type,e.target.outerHTML.slice(0,180)]),true)""")
         link.tap()
-        try:
-            expect(p).to_have_url(target)
-        except AssertionError:
-            raise AssertionError(f"Timecode tap: {p.evaluate('window.touchTrace')}, expected {target}, got {p.url}; box {link.bounding_box()}") from None
+        expect(p).to_have_url(target)
         p.locator("[data-watch-close]").first.click()
         expect(p).to_have_url(self.base+"#cat=guru&sort=old")
         expect(link).to_be_in_viewport()

@@ -926,7 +926,7 @@ class Catalog(unittest.TestCase):
                 with self.subTest(width=w,cat=cat):
                     p.goto(self.url+"#cat="+cat+"&kind=fragment")
                     expect(p.locator("#videos")).to_have_attribute("aria-pressed","true")
-                    self.assertEqual(p.url,self.url+"#cat="+cat+"&mode=videos")
+                    expect(p).to_have_url(self.url+"#cat="+cat+"&mode=videos")
                     p.reload()
                     for key in ("fragments","scope","kind","groupOption"):
                         expect(p.locator("#"+key)).to_be_hidden()
