@@ -10,7 +10,7 @@ import shutil
 import subprocess
 import tempfile
 import time
-from urllib.parse import urlsplit
+from urllib.parse import urljoin, urlsplit
 from pathlib import Path
 
 from PIL import Image, ImageChops
@@ -111,7 +111,7 @@ def sample(page, out, label, headed=False, record=False):
             if first is None: first=state(page)
             if instant in (1.2,3.5,7.1,14.0): picture.save(out/f"{label}-{instant}.png")
             frames.append({"time":round(time.monotonic()-start,2),"pixels":differences(before,picture,areas),"state":state(page)})
-        move(600,230)
+        move(550,18)
         returning=state(page)
         page.wait_for_timeout(1000)
         rest=differences(before,shot(),areas)
@@ -125,6 +125,7 @@ def sample(page, out, label, headed=False, record=False):
 def main():
     parser=argparse.ArgumentParser()
     parser.add_argument("--url",default=SITE)
+    parser.add_argument("--route",default="",help="Project-relative route, for example video/Mu3WB5fEOSk/?t=0")
     parser.add_argument("--out",type=Path,required=True)
     parser.add_argument("--observe",action="store_true",help="Collect an initial baseline without release thresholds")
     parser.add_argument("--headless",action="store_true")
@@ -156,7 +157,7 @@ def main():
             session=ctx.new_cdp_session(page)
             session.send("Network.enable")
             if browser: session.send("Network.setCacheDisabled",{"cacheDisabled":True})
-            response=page.goto(args.url,wait_until="domcontentloaded")
+            response=page.goto(urljoin(args.url,args.route),wait_until="domcontentloaded")
             assert response and response.ok
             if browser: page.locator("#theme").click()
             else: page.reload(wait_until="domcontentloaded")
@@ -179,7 +180,7 @@ def main():
                 result["assetHashes"][filename]=digest
                 if not args.observe:
                     assert digest==hashlib.sha256((Path(__file__).resolve().parents[1]/"assets"/filename).read_bytes()).hexdigest(), filename
-            result["theme"]=page.evaluate("document.body.classList.contains('light')?'light':'dark'")
+            result["theme"]=page.evaluate("document.querySelector('html.light,body.light')?'light':'dark'")
             result["serviceWorker"]=page.evaluate("!!navigator.serviceWorker?.controller")
             session.send("Performance.enable")
             def metrics():
@@ -190,7 +191,7 @@ def main():
             page.wait_for_timeout(1250)
             finish=metrics()
             result["performance"]={k:round(finish[k]-start[k],4) for k in ("LayoutCount","RecalcStyleCount","TaskDuration","Timestamp")}
-            page.mouse.move(600,230)
+            page.mouse.move(550,18)
             page.wait_for_timeout(850)
             # CDP touch emulation reports a primary coarse pointer even when CDP sends a real mouse event.
             session.send("Emulation.setTouchEmulationEnabled",{"enabled":True,"maxTouchPoints":5})
