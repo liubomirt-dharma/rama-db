@@ -1,4 +1,4 @@
-"""Verify public person IDs and fragment links against the editorial XLSX (requires openpyxl)."""
+"""Verify public person IDs and material links against the editorial XLSX (requires openpyxl)."""
 import argparse
 import json
 from collections import Counter
@@ -23,7 +23,7 @@ def verify(workbook_path, catalog_path):
                   if r[0] in profiles]
         counts = Counter(pid for pid, _ in source)
         if len(source) != len(set(source)) or links != set(source):
-            raise ValueError("Excel and public fragment memberships differ")
+            raise ValueError("Excel and public material memberships differ")
         found = {pid for pid,name,n,*_ in directory
                  if pid in profiles and name == profiles[pid] and n == counts[pid] and n > 0}
         if found != set(profiles):
@@ -38,4 +38,4 @@ if __name__ == "__main__":
     parser.add_argument("xlsx", type=Path)
     args = parser.parse_args()
     people, links = verify(args.xlsx, Path(__file__).resolve().parents[1]/"assets/catalog.js")
-    print(f"{people} public profiles, {links} unique fragment links")
+    print(f"{people} public profiles, {links} unique material links")

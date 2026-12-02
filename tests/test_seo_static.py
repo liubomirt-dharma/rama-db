@@ -87,7 +87,7 @@ class StaticSeo(unittest.TestCase):
         expected.update("video/"+v["id"]+"/" for v in self.db["videos"])
         expected.update(("seminars/" if "seminar" in c.split("-") else "topics/")+c+"/" for c in self.topics)
         expected.update("sections/"+s["id"]+"/" for s in self.db["sections"]
-                        if any(c["section"]==s["id"] and c["id"] in self.topics for c in self.db["categories"]))
+                        if not s.get("category") and any(c["section"]==s["id"] and c["id"] in self.topics for c in self.db["categories"]))
         self.assertCountEqual(self.urls,[BASE+route for route in expected])
         titles, descriptions = [], []
         reachable = {""}

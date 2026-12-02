@@ -58,7 +58,7 @@ function displayPeople(letter = '') {
     button.setAttribute('aria-pressed', String(button.dataset.letter === selected));
   }
   $('letterCount').textContent = selected ? `На букву «${selected}»: ${personCount(entries.length)}` : '';
-  $('peopleList').innerHTML = entries.map(entry => `<li><a href="#${new URLSearchParams({person:entry.id})}"><span>${safe(entry.name)}</span><small aria-label="Видеофрагментов: ${entry.items.size}">${entry.items.size}</small></a></li>`).join('');
+  $('peopleList').innerHTML = entries.map(entry => `<li><a href="#${new URLSearchParams({person:entry.id})}"><span>${safe(entry.name)}</span><small aria-label="Видеофрагментов: ${entry.items.size}, видео: ${entry.videos.size}">${entry.items.size ? quantity(entry.items.size,'фрагмент','фрагмента','фрагментов')+' · ' : ''}${entry.videos.size} видео</small></a></li>`).join('');
 }
 $('peopleAlphabet').innerHTML = ['', ...alphabet].map(letter =>
   `<button type="button" data-letter="${safe(letter)}" ${letter && !initials.has(letter) ? 'disabled' : ''}>${safe(letter || 'Все')}</button>`
@@ -98,7 +98,7 @@ person=profile?.name || '';
 if (requestedPerson==='Тривикрама дас') directoryOpen=true;
 savedOnly=params.get('saved')==='1';
 mode=params.get('mode')==='videos' || params.get('kind')==='video' ? 'videos' : 'items';limit=24;$('sort').value='relevance';
-$('search').value=params.get('q')||'';category=catMap.has(params.get('cat'))?params.get('cat'):'';section=db.sections.some(s=>s.id===params.get('section'))?params.get('section'):'';if(category)section='';if(['relevance','new','old'].includes(params.get('sort'))) $('sort').value=params.get('sort');$('scope').value=params.get('scope')==='context'?'context':'topic';
+$('search').value=params.get('q')||'';category=catMap.has(params.get('cat'))?params.get('cat'):'';section=db.sections.some(s=>s.id===params.get('section'))?params.get('section'):'';category ||= db.sections.find(s=>s.id===section)?.category || '';if(category)section='';if(['relevance','new','old'].includes(params.get('sort'))) $('sort').value=params.get('sort');$('scope').value=params.get('scope')==='context'?'context':'topic';
 archive.activate(archiveActive());archive.read(params);
 }
 readLocation();
@@ -235,14 +235,15 @@ function revealTopic(restore=false) {
   panelTop = panel.scrollTop;
 }
 const availableTopics = db.categories.filter(c=>c.active!==false && videoCounts.get(c.id));
-function topicButton(row, isSection=false) {
+function topicButton(row, isSection=false, root=false) {
   const attr = isSection ? 'data-section-select' : 'data-cat';
   const label = isSection ? 'Все видеофрагменты раздела' : row.name;
   // Supply discretionary breaks for browsers without a Russian hyphenation dictionary.
   const menuLabel = safe(label).replace('псевдотрансцендентализм', 'псевдо&shy;транс&shy;цен&shy;ден&shy;та&shy;лизм');
-  return `<button class="cat ${isSection?'sectionlink':row.parent?'child':''}" ${attr}="${safe(row.id)}"><span>${menuLabel}</span><small></small></button>`;
+  return `<button class="cat ${root?'root-topic':isSection?'sectionlink':row.parent?'child':''}" ${attr}="${safe(row.id)}"><span>${menuLabel}</span><small></small></button>`;
 }
 function branch(row, isSection=false) {
+  if (isSection && row.category) return topicButton(catMap.get(row.category),false,true);
   const children = availableTopics.filter(c => isSection ? c.section===row.id && !c.parent : c.parent===row.id);
   if (!children.length) return isSection ? '' : topicButton(row);
   const key = (isSection?'section:':'cat:') + row.id;
@@ -292,7 +293,7 @@ function categories() {
   const chain = [];
   for (let row=catMap.get(category); row; row=catMap.get(row.parent)) chain.unshift({cat:row.id,name:row.name});
   const group = db.sections.find(s=>s.id===(catMap.get(category)?.section || section));
-  if (group) chain.unshift({section:group.id,name:group.name});
+  if (group && group.category!==category) chain.unshift({section:group.id,name:group.name});
   const path = $('topicPath');
   path.hidden = !chain.length;
   path.innerHTML = chain.map((row,i)=> i===chain.length-1
@@ -317,7 +318,7 @@ function clearFilters(){archive.activate(false);directoryOpen=false;person='';so
 function jumpResults() {
   if ($('topicDrawer').open) closeTopics();
   const target = $('topicPath').hidden ? $('heading') : $('topicPath');
-  const offset = document.querySelector('header').offsetHeight + $('topicStrip').offsetHeight + 8;
+  const offset = document.querySelector('.sticky-navigation').getBoundingClientRect().height + 8;
   window.scrollBy({top:target.getBoundingClientRect().top - offset, behavior:'instant'});
 }
 // A newly selected topic opens its fragments. Direct URLs retain their explicit tab.
@@ -535,8 +536,14 @@ function paintResults(append=false) {
       : `Найдено: ${last.length.toLocaleString('ru-RU')}${videoResults()?' видео':''}`;
   const start = append ? results.childElementCount : 0;
   const html = rows.slice(start,visible).map(row => eventGroups ? archiveGroupCard(row) : grouped ? groupCard(row) : row.id.startsWith('video:') ? videoCard(row) : card(row)).join('');
+  const query = searchText($('search').value.trim()).replace(/^"(.+)"$/, '$1');
+  const profile = !rows.length && !savedOnly && !category && !section && !source && !person &&
+    publicPeople.find(entry => norm(entry.name) === query);
   if (append) results.insertAdjacentHTML('beforeend',html);
-  else results.innerHTML = html || `<div class="empty"><strong>${savedOnly ? 'В избранном пока нет подходящих материалов.' : 'По выбранным условиям ничего не найдено.'}</strong><p>Измените запрос или снимите ограничения.</p><button class="subtle" data-clear-filters>Снять ограничения</button></div>`;
+  else if (profile) {
+    $('count').textContent = 'Найдена личность';
+    results.innerHTML = `<div class="empty"><a href="#person=${encodeURIComponent(profile.id)}">${safe(profile.name)} · ${profile.videos.size} видео</a></div>`;
+  } else results.innerHTML = html || `<div class="empty"><strong>${savedOnly ? 'В избранном пока нет подходящих материалов.' : 'По выбранным условиям ничего не найдено.'}</strong><p>Измените запрос или снимите ограничения.</p><button class="subtle" data-clear-filters>Снять ограничения</button></div>`;
   $('more').hidden = rows.length <= visible;
   observeVideoRows(results);
 }
@@ -876,7 +883,7 @@ $('home').onclick=$('mobileHome').onclick=()=>{reset();window.scrollTo(0,0)};
 $('mobileSearch').onclick=()=>{if(directoryOpen)reset();$('search').scrollIntoView({block:'center'});$('search').focus({preventScroll:true})};
 $('mobileSaved').onclick=()=>$('saved').click();
 new ResizeObserver(([entry])=>{
-  document.documentElement.style.setProperty('--header-height',entry.target.offsetHeight+'px');
+  document.documentElement.style.setProperty('--header-height',entry.target.getBoundingClientRect().height+'px');
 }).observe(document.querySelector('header'));
 new ResizeObserver(([entry])=>{
   document.documentElement.style.setProperty('--bottom-height',entry.target.offsetHeight+'px');

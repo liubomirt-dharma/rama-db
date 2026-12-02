@@ -176,7 +176,7 @@ footer nav {flex-wrap:wrap;max-width:100%;overflow-wrap:anywhere}
   .workspace {grid-template-columns:minmax(0,1fr);gap:0}
   #topicRail {position:static;border:0;padding:0}
   #topicRail .sidehead {display:none}
-  #topicStrip {display:block;position:sticky;top:var(--header-height);z-index:4;background:var(--bg);border-bottom:1px solid var(--line);padding-inline:max(12px,env(safe-area-inset-left))}
+  #topicStrip {display:block;background:var(--bg);border-bottom:1px solid var(--line);padding-inline:max(12px,env(safe-area-inset-left))}
   #currentTopic {display:flex;align-items:center;gap:8px;max-width:100%;height:44px;color:var(--gold);font-weight:650}
   #topicLabel {overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   #heading,#search,#peopleTitle {scroll-margin-top:calc(var(--header-height) + 54px)}
@@ -265,3 +265,12 @@ a.stat:hover,a.stat:active {background:var(--hover)}
   #indexMenu div .nav-item,#indexMenu div #theme {display:flex;width:100%;justify-content:flex-start;padding-inline:10px;color:var(--text);background:transparent;border:0}
   #indexMenu div #theme::after {content:"Сменить тему";font:600 14px system-ui;margin-left:8px}
 }
+
+.sticky-navigation {position:sticky;top:0;z-index:5;background:var(--bg)}
+.sticky-navigation > header {position:relative;top:auto}
+#categories > .root-topic {
+  min-height:58px;align-items:center;color:var(--text);border-bottom:1px solid var(--line);
+  font-size:17px;font-weight:650;line-height:1.45;border-radius:0;
+}
+#categories > .root-topic.active {color:var(--gold)}
+@media(max-width:1023px) {#categories > .root-topic {font-size:18px}}

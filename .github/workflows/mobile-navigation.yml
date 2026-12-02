@@ -26,6 +26,8 @@ jobs:
         run: |
           report="$RUNNER_TEMP/mobile-navigation.txt"
           if ! python -m unittest -v \
+            test_catalog.Catalog.test_sticky_navigation_seam \
+            test_catalog.Catalog.test_full_video_people_and_search \
             test_catalog.Catalog.test_mobile_fragment_navigation \
             test_catalog.Catalog.test_untimed_collections_and_mixed_navigation \
             test_catalog.Catalog.test_responsive_header_indexes > "$report" 2>&1; then

@@ -54,7 +54,7 @@
         const matches = normalize(section.querySelector('h2').textContent).includes(term);
         const roots = section.querySelectorAll(':scope > ul > li');
         const visible = [...roots].map(root => filterTopic(root,term,matches));
-        section.hidden = !visible.some(Boolean);
+        section.hidden = !(matches || visible.some(Boolean));
       }
       const count = document.querySelectorAll('#themeIndex [data-topic]:not([hidden])').length;
       status.textContent = term ? (count ? 'Показано тем: '+count : 'Темы не найдены.') : '';
