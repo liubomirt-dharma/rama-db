@@ -211,6 +211,7 @@ function saveNavigation() {
     limit, expanded:[...expandedVideos], closed:[...closedGroups], y:window.scrollY,
     topics:[...$('results').querySelectorAll('.record-info:has(.watch-topics[open])')].map(record=>record.dataset.record),
     link:departureLink, modal:$('detail').open ? {id:detailOrigin.id,top:$('detail').scrollTop,
+      openerClass:detailOrigin.opener?.className,y:detailOrigin.y,
       topics:!!$('detail').querySelector('.watch-topics[open]')} : null
   };
   history.replaceState({...history.state, catalog}, '');
@@ -962,7 +963,10 @@ stats();categories();panelTop=storedNav?.top || 0;revealTopic(true);render();$('
 if (storedNav) {
   window.scrollTo({top:storedNav.y,behavior:'instant'});
   if (storedNav.modal) {
-    openItem(storedNav.modal.id);
+    const {id,openerClass,y}=storedNav.modal;
+    const openers=[...$('results').querySelectorAll(`[data-open="${CSS.escape(id)}"]`)];
+    openItem(id,openers.find(el=>el.className===openerClass) || openers[0] || $('heading'));
+    detailOrigin.y=y ?? storedNav.y;
     const topics=$('detail').querySelector('.watch-topics');
     if (topics) topics.open=!!storedNav.modal.topics;
     $('detail').scrollTop=storedNav.modal.top;
