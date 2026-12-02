@@ -9,6 +9,26 @@
     menu.open=false;
     if (returnFocus) toggle.focus({preventScroll:true});
   }
+  // Mark a real departure from the current tab. A pasted URL has no such handoff.
+  const root=new URL(document.getElementById('home').href);
+  const videoPath=new URL('video/',root).pathname;
+  let watchDeparture;
+  document.addEventListener('click',event=>{
+    const link=event.target.closest('a[href]');
+    watchDeparture=null;
+    if (!link || event.defaultPrevented || event.button!==0 || event.ctrlKey || event.metaKey ||
+        event.shiftKey || event.altKey || (link.target && link.target!=='_self')) return;
+    if (link.origin!==root.origin || !link.pathname.startsWith(videoPath) || location.pathname.startsWith(videoPath)) return;
+    const source=link.closest('#detail,.record-info');
+    watchDeparture={to:link.href,referrer:location.href.split('#')[0],
+      topicsOpen:!!(link.matches('.time-link,.chapter-name') && source?.querySelector('.watch-topics[open]'))};
+  });
+  window.addEventListener('pagehide',()=>{
+    if (watchDeparture) {
+      try {sessionStorage.setItem('rama-watch-departure',JSON.stringify(watchDeparture))} catch {}
+      watchDeparture=null;
+    }
+  });
   const expanded=()=>toggle.setAttribute('aria-expanded',String(menu.open));
   expanded();
   menu.addEventListener('toggle',expanded);

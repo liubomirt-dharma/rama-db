@@ -1,6 +1,7 @@
 """Validate the files actually served by Pages, without running JavaScript."""
 import json
 import os
+import re
 from functools import lru_cache
 from html.parser import HTMLParser
 from pathlib import Path
@@ -179,6 +180,21 @@ class StaticSeo(unittest.TestCase):
                         self.assertIn(int(parse_qs(target.query)["t"][0]),page.chapters)
                 else:
                     self.assertTrue((ROOT/dest).is_file(),href)
+
+    def test_episode_disclosures(self):
+        for video in self.db["videos"]:
+            with self.subTest(video=video["id"]):
+                route="video/"+video["id"]+"/"
+                html=(ROOT/route/"index.html").read_text()
+                keys={c for item in self.db["items"] if item["video"]==video["id"] for c in item["cats"] if c in self.topics}
+                self.assertEqual(html.count('data-watch-close'),2)
+                self.assertEqual(html.count('<details class="watch-topics">'),int(bool(keys)))
+                if keys:
+                    block=html.split('<details class="watch-topics">')[1].split("</details>")[0]
+                    self.assertIn(f"Темы выпуска ({len(keys)})",block)
+                    expected={("seminars/" if "seminar" in k.split("-") else "topics/")+k+"/" for k in keys}
+                    actual=[urljoin(BASE+route,href).removeprefix(BASE) for href in re.findall(r'<a href="([^"]+)"',block)]
+                    self.assertCountEqual(actual,expected)
 
     def test_watch_and_clips(self):
         for v in self.db["videos"]:

@@ -325,7 +325,7 @@ class Catalog(unittest.TestCase):
         p.set_viewport_size({"width":390, "height":844})
         p.goto(self.url+"#mode=videos&sort=new")
         card = p.locator(".video-record").first
-        card.locator("summary").click()
+        card.locator(".record-info > summary").click()
         chapters = card.locator(".chapter [data-bookmark]")
         first, second = chapters.nth(0), chapters.nth(1)
         one, two = [b.get_attribute("data-bookmark") for b in (first,second)]
@@ -335,7 +335,7 @@ class Catalog(unittest.TestCase):
         self.assertAlmostEqual(pos,p.evaluate("scrollY"),delta=2)
         expect(second).to_have_attribute("aria-pressed","false")
         second.click()
-        expect(card.locator("details")).to_have_attribute("open","")
+        expect(card.locator(".record-info")).to_have_attribute("open","")
         expect(p.locator("#detail")).to_be_hidden()
         for btn in (first,second):
             expect(btn).to_have_attribute("aria-pressed","true")
@@ -582,7 +582,7 @@ class Catalog(unittest.TestCase):
         continuation = results.filter(has=p.locator('[data-bookmark="v001-t000882"]'))
         expect(continuation.locator(".event-date")).to_contain_text("ноября")
         continuation.get_by_role("button", name="Источник даты").click()
-        self.assertIn("с 18 по 22 ноября 2026", p.locator("#detail h2").text_content())
+        self.assertIn("с 18 по 22 ноября 2026", p.locator("#detailTitle").text_content())
         p.locator("#close").click()
         p.locator("#more").click()
         january = results.filter(has=p.locator('[data-bookmark="v050-t000870"]'))
@@ -926,7 +926,7 @@ class Catalog(unittest.TestCase):
                 with self.subTest(width=w,cat=cat):
                     p.goto(self.url+"#cat="+cat+"&kind=fragment")
                     expect(p.locator("#videos")).to_have_attribute("aria-pressed","true")
-                    self.assertEqual(p.url,self.url+"#cat="+cat+"&mode=videos")
+                    expect(p).to_have_url(self.url+"#cat="+cat+"&mode=videos")
                     p.reload()
                     for key in ("fragments","scope","kind","groupOption"):
                         expect(p.locator("#"+key)).to_be_hidden()
@@ -1018,6 +1018,36 @@ class Catalog(unittest.TestCase):
             expect(p).to_have_url(self.url+path)
             p.go_back()
             self.assertFalse(p.locator("#indexMenu").evaluate("el=>el.open"))
+
+    def test_episode_topics_in_record_and_player(self):
+        p=self.page
+        p.goto(self.url+"#mode=videos&sort=new")
+        card=p.locator(".video-record").first
+        record=card.locator(".record-info")
+        record.locator(":scope > summary").click()
+        topics=record.locator(".watch-topics")
+        expect(topics.locator("nav")).to_be_hidden()
+        topics.locator("summary").click()
+        names=topics.locator("a").all_text_contents()
+        self.assertGreater(len(names),0)
+        play=card.locator(".actions .primary")
+        play.click()
+        dialog=p.locator("#detail")
+        player=dialog.locator("iframe").element_handle()
+        expect(dialog.locator(".topic-chips")).to_be_hidden()
+        dialog.locator(".watch-topics summary").click()
+        self.assertEqual(dialog.locator(".topic-chips a").all_text_contents(),names)
+        dialog.locator(".watch-topics summary").click()
+        self.assertTrue(player.evaluate("el=>el.isConnected"))
+        dialog.locator(".watch-topics summary").click()
+        dialog.locator(".chapter-name").nth(1).click()
+        expect(p.locator(".watch-topics .topic-chips")).to_be_visible()
+        p.locator("[data-watch-close]").first.click()
+        expect(dialog.locator(".watch-topics .topic-chips")).to_be_visible()
+        dialog.locator("#detailEndClose").click()
+        expect(play).to_be_focused()
+        expect(topics.locator("nav")).to_be_visible()
+        expect(dialog.locator("iframe")).to_have_count(0)
 
     def test_video_dialogs(self):
         page = self.page
@@ -1348,7 +1378,7 @@ class Catalog(unittest.TestCase):
                 self.assertEqual(box["height"],button.bounding_box()["height"])
                 self.assertGreaterEqual(box["height"],44)
                 self.assertEqual(p.evaluate("document.documentElement.scrollWidth"),width)
-                cards.first.locator("summary").click()
+                cards.first.locator(".record-info > summary").click()
                 expect(cards.first.locator(".record-content")).to_be_visible()
                 if neighbors:
                     self.assertAlmostEqual(geometry()[1]["h"],neighbors[0]["h"],delta=1)
@@ -1412,10 +1442,10 @@ class Catalog(unittest.TestCase):
         cards = p.locator(".video-record")
         first, second = cards.nth(0), cards.nth(1)
         self.assertEqual(p.locator(".record-content,.record-info[open]").count(), 0)
-        first.locator("summary").click()
-        second.locator("summary").click()
+        first.locator(".record-info > summary").click()
+        second.locator(".record-info > summary").click()
         expect(p.locator(".record-content")).to_have_count(2)
-        video = first.locator("details").get_attribute("data-record")
+        video = first.locator(".record-info").get_attribute("data-record")
         items = [i for i in self.items if i["video"] == video]
         self.assertEqual(first.locator(".record-content .chapter").count(), len(items))
         src = next(v for v in self.db["videos"] if v["id"] == video)
@@ -1429,7 +1459,7 @@ class Catalog(unittest.TestCase):
         self.assertEqual(p.url, self.url + target)
         p.go_back()
         expect(first.locator(".record-content")).to_be_visible()
-        first.locator("summary").click()
+        first.locator(".record-info > summary").click()
         expect(second.locator(".record-content")).to_be_visible()
         p.locator("#expandAll").click()
         expect(p.locator(".record-content")).to_have_count(24)
@@ -1437,7 +1467,7 @@ class Catalog(unittest.TestCase):
         expect(p.locator(".record-content")).to_have_count(48)
         p.locator("#collapseAll").click()
         expect(p.locator(".record-content")).to_have_count(0)
-        first.locator("summary").click()
+        first.locator(".record-info > summary").click()
         self.header_item(p,"#allVideos").click()
         expect(p.locator(".record-info[open]")).to_have_count(0)
 
