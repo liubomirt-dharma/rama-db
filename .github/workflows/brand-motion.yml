@@ -1,6 +1,11 @@
 name: Published Chrome motion
 on:
   workflow_dispatch:
+    inputs:
+      observe:
+        description: Measure the current release without enforcing improvement thresholds
+        type: boolean
+        default: false
   push:
     branches-ignore: [main]
     paths:
@@ -17,11 +22,12 @@ jobs:
       - run: python -m pip install playwright Pillow
       - name: Record the live site in desktop Google Chrome
         env:
-          BASELINE: ${{ github.event_name == 'push' && '--observe' || '' }}
+          BASELINE: ${{ (github.event_name == 'push' || inputs.observe) && '--observe' || '' }}
         run: |
           command -v google-chrome
           command -v ffmpeg || { sudo apt-get update -qq && sudo apt-get install -y ffmpeg; }
-          xvfb-run -a -s '-screen 0 1440x900x24' python tests/watch_brand_motion.py --out "$RUNNER_TEMP/motion" $BASELINE
+          set -o pipefail
+          xvfb-run -a -s '-screen 0 1440x900x24' python tests/watch_brand_motion.py --out "$RUNNER_TEMP/motion" $BASELINE 2>&1 | tee "$RUNNER_TEMP/chrome.log" || { tail -12 "$RUNNER_TEMP/chrome.log" | while IFS= read -r line; do echo "::error::$line"; done; exit 1; }
       - name: Report real pixel changes for each region
         if: ${{ !cancelled() }}
         run: |
