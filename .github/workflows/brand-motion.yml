@@ -27,7 +27,7 @@ jobs:
           command -v google-chrome
           command -v ffmpeg || { sudo apt-get update -qq && sudo apt-get install -y ffmpeg; }
           set -o pipefail
-          xvfb-run -a -s '-screen 0 1440x900x24' python tests/watch_brand_motion.py --out "$RUNNER_TEMP/motion" $BASELINE 2>&1 | tee "$RUNNER_TEMP/chrome.log" || { tail -12 "$RUNNER_TEMP/chrome.log" | while IFS= read -r line; do echo "::error::$line"; done; exit 1; }
+          xvfb-run -a -s '-screen 0 1440x900x24' python tests/watch_brand_motion.py --out "$RUNNER_TEMP/motion" $BASELINE 2>&1 | tee "$RUNNER_TEMP/chrome.log" || { exit 1; }
       - name: Report real pixel changes for each region
         if: ${{ !cancelled() }}
         run: |

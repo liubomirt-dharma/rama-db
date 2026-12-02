@@ -70,7 +70,8 @@ def sample(page, out, label, record=False):
     recorder=None
     if record:
         native=desktop_pointer()
-        native(550,400)
+        page.mouse.move(549,399)
+        page.mouse.move(550,400)
         page.wait_for_function("window.lastPointer!==undefined")
         dx,dy=page.evaluate("lastPointer")
         move=lambda x,y:native(x+dx,y+dy)
@@ -173,4 +174,12 @@ def main():
     assert not errors,errors
 
 if __name__=="__main__":
-    main()
+    try:
+        main()
+    except Exception as exc:
+        if os.environ.get("GITHUB_ACTIONS"):
+            import traceback
+            where = traceback.extract_tb(exc.__traceback__)
+            frame = next(f for f in reversed(where) if f.filename == __file__)
+            print(f"::error::Diagnostic line {frame.lineno}: {str(exc).splitlines()[0]}", flush=True)
+        raise
