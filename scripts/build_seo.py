@@ -253,7 +253,9 @@ def build(out, fetch=False):
     page("videos/", "Хронологический указатель видео", "Хронологический указатель видео · " + SITE,
          f"Полный каталог видеотеки центра «Рама». {len(videos)} выпусков с датами, описаниями и ссылками на главы.",
          "".join(chron),entity=item_list(entries),catalog="#mode=videos&sort=new",parent_index="#indexes")
-    section_entries = [("sections/"+sid+"/", s["name"]) for sid,s in sections.items() if any(c["section"]==sid for c in cats.values())]
+    section_routes = {sid: topic_path(s["category"]) if s.get("category") else "sections/"+sid+"/"
+                      for sid, s in sections.items() if any(c["section"] == sid for c in cats.values())}
+    section_entries = [(path, sections[sid]["name"]) for sid, path in section_routes.items()]
 
     def topic_tree(section, parent=None):
         rows = []
@@ -269,11 +271,15 @@ def build(out, fetch=False):
                         f'<small>{caption}</small></div>'+topic_tree(section,key)+'</li>')
         return '<ul class="topic-tree">'+"".join(rows)+'</ul>' if rows else ""
 
-    theme_body = ['<p class="intro">Компактный список тем видеотеки. Выберите тему, чтобы просмотреть связанные с ней видеофрагменты.</p>',
+    theme_body = ['<p class="intro">Компактный список тем видеотеки. Выберите тему, чтобы открыть связанные с ней видео и фрагменты.</p>',
                   '<div data-index-controls hidden><label>Название темы<input type="search" id="indexQuery"></label></div>',
                   '<p id="indexStatus" role="status"></p><div id="themeIndex">']
-    for path, name in section_entries:
-        sid = path.split("/")[1]
+    for sid, path in section_routes.items():
+        name = sections[sid]["name"]
+        if sections[sid].get("category"):
+            count = len({row["video"] for row in by_topic[sections[sid]["category"]]})
+            theme_body.append('<section data-topic><h2>'+link(path,name)+f'</h2><p class="section-count">{count} видео</p></section>')
+            continue
         unique = fragment_ids(row for key, cat in cats.items() if cat["section"]==sid for row in by_topic[key])
         theme_body.append('<section><h2>'+link(path,name)+'</h2><p class="section-count">'+fragments(len(unique))+'</p>'+topic_tree(sid)+'</section>')
     theme_body.append("</div>")
@@ -284,6 +290,7 @@ def build(out, fetch=False):
     def favorite_slot(row):
         return f'<span data-favorite-slot="{escape(row["id"])}"></span>'
 
+    people_ids = {p["name"]: p["id"] for p in db.get("people", [])}
     duplicates = Counter(v["title"] for v in videos.values())
     for vid, v in videos.items():
         path = video_path(vid)
@@ -314,10 +321,16 @@ def build(out, fetch=False):
                 f'<div class="tools">{pubdate(date_text)}<a data-youtube href="{yt}">Открыть на YouTube</a>{share(path,title,True)}</div>']
         if topics:
             body.append('<h2>Темы выпуска</h2><nav aria-label="Темы выпуска">'+" · ".join(link(topic_path(c),cats[c]["name"]) for c in topics)+'</nav>')
+        full_people = list(dict.fromkeys(k for row in items if row["type"] == "video"
+                                         for k in row.get("keywords", []) if k in people_ids))
+        if full_people:
+            video["about"].extend({"@type": "Person", "name": name} for name in full_people)
+            body.append('<h2>Личности</h2><p>'+" · ".join(link("#person="+people_ids[n],n) for n in full_people)+'</p>')
         if descriptions:
             body.append('<h2>Описание</h2>'+''.join(f"<p>{escape(t)}</p>" for t in descriptions))
         if items:
-            body.append('<h2>Видеофрагменты выпуска</h2><ol class="chapter-list">')
+            heading = "Видеофрагменты выпуска" if dated else "Полное видео"
+            body.append(f'<h2>{heading}</h2><ol class="chapter-list">')
         clips = []
         for n,row in enumerate(items):
             name,sec = row["title"],row["seconds"]
@@ -341,8 +354,10 @@ def build(out, fetch=False):
         page(path,title,identity+" · Видеотека «Рама»",desc,"".join(body),[("videos/","Хронологический указатель")],video if date_text else None,image,True,
              catalog="#source="+vid,parent_index="videos/")
 
-    for secpath, name in section_entries:
-        sid = secpath.split("/")[1]
+    for sid, secpath in section_routes.items():
+        name = sections[sid]["name"]
+        if sections[sid].get("category"):
+            continue
         entries = [(topic_path(k),c["name"]) for k,c in cats.items() if c["section"]==sid]
         desc = f'{name}. Тематические подборки видеотеки: '+", ".join(t for _,t in entries[:3])+"."
         page(secpath,name,name+" · Раздел видеотеки «Рама»",desc,share(secpath,name)+topic_tree(sid),
@@ -354,7 +369,11 @@ def build(out, fetch=False):
             groups[row["video"]].append(row)
         entries = [(video_path(v["id"]),v["title"]) for v in sorted_videos if v["id"] in groups]
         desc = f'{title}. Видеофрагментов в подборке: {len(fragment_ids(by_topic[key]))}. Выпуски и тематические фрагменты центра «Рама» с переходами к записи.'
-        parents = [("topics/","Тематический указатель"),("sections/"+cat["section"]+"/",sections[cat["section"]]["name"])]
+        parents = [("topics/","Тематический указатель")]
+        if sections[cat["section"]].get("category") != key:
+            parents.append(("sections/"+cat["section"]+"/",sections[cat["section"]]["name"]))
+        else:
+            desc = f"{title}. Полные выпуски семинара в видеотеке центра «Рама». Всего видео: {len(groups)}."
         if cat["parent"] in cats:
             parents.append((topic_path(cat["parent"]),cats[cat["parent"]]["name"]))
         body = [f'<p class="overview">{fragments(len(fragment_ids(by_topic[key])))} · {len(groups)} видео</p>',

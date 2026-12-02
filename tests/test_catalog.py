@@ -387,7 +387,7 @@ class Catalog(unittest.TestCase):
         self.assertLessEqual(p.evaluate("document.documentElement.scrollWidth"), 320)
         links = p.locator("#peopleList a")
         names = links.locator("span").all_text_contents()
-        self.assertEqual(len(set(names)), 145)
+        self.assertEqual(len(set(names)), 147)
         self.assertNotIn("Киев", names)
         self.assertIn("Шрила Прабхупада", names)
         total = 0
@@ -395,7 +395,8 @@ class Catalog(unittest.TestCase):
             with self.subTest(name=name):
                 expected = {i["id"] for i in self.items if name in i["keywords"] and i["type"]=="fragment"}
                 link = links.filter(has=p.get_by_text(name, exact=True))
-                self.assertEqual(int(link.locator("small").inner_text()), len(expected))
+                videos = {i["video"] for i in self.items if name in i["keywords"]}
+                expect(link.locator("small")).to_have_attribute("aria-label",f"Видеофрагментов: {len(expected)}, видео: {len(videos)}")
                 total += len(expected)
                 if not expected:
                     expected = {"video:"+i["video"] for i in self.items if name in i["keywords"]}
@@ -652,9 +653,55 @@ class Catalog(unittest.TestCase):
         self.assertIn("день не установлен",p.evaluate("eventLabel('2025-12')"))
 
 
+    def test_full_video_people_and_search(self):
+        p = self.page
+        for pid, name, vid in (("priya-gauranga","Прия Гауранга дас","mJc1S_VayFE"),
+                               ("dayananda-rama","Даянанда Рама дас","RE6mKhoOiRk")):
+            p.goto(self.url+"#directory=people")
+            p.locator(f'#peopleAlphabet [data-letter="{name[0]}"]').click()
+            link = p.locator(f'#peopleList [href="#person={pid}"]')
+            expect(link.locator("small")).to_have_text("1 видео")
+            link.click()
+            expect(p.locator("#fragments")).to_be_hidden()
+            expect(p.locator("#count")).to_have_text("Найдено: 1 видео")
+            card = p.locator(".video-record")
+            expect(card.locator(".record-info")).to_have_attribute("data-record",vid)
+            card.locator(".actions .bookmark").click()
+            card.locator(".primary").first.click()
+            expect(p.locator("#detail iframe")).to_have_attribute("src",re.compile(vid))
+            expect(p.locator("#detail a.primary")).to_have_attribute("href",re.compile(vid))
+            p.locator("#close").click()
+            p.locator('#quick [href="#cat=gita"]').click()
+            expect(p.locator("#fragments")).to_have_attribute("aria-pressed","true")
+            p.goto(self.url)
+            p.locator("#search").fill(name.rsplit(" ",1)[0])
+            expect(p.locator(f'#results a[href="#person={pid}"]')).to_be_visible()
+            p.locator("#search").fill(name)
+            p.locator(f'#results a[href="#person={pid}"]').click()
+            expect(p.locator("#heading")).to_have_text(name)
+
+    def test_sticky_navigation_seam(self):
+        p = self.page
+        for light in (False,True):
+            p.evaluate("v=>document.body.classList.toggle('light',v)",light)
+            for width in (320,360,375,390,430,768,1024,1280,1440,1920,2560):
+                p.set_viewport_size({"width":width,"height":800})
+                self.assertLessEqual(p.evaluate("document.documentElement.scrollWidth"),width)
+                if width >= 1024:
+                    continue
+                # Fractional layout and viewport resizing exercise the original rounding error.
+                p.locator(".headerinner").evaluate("el=>el.style.paddingTop='.625px'")
+                for height, y in ((800,0),(800,130),(800,133),(800,875),(680,900),(800,600)):
+                    p.set_viewport_size({"width":width,"height":height})
+                    p.evaluate("y=>window.scrollTo({top:y,behavior:'instant'})",y)
+                    self.assertEqual(p.evaluate("""() => {
+                      const header=document.querySelector('header').getBoundingClientRect();
+                      return document.querySelector('#topicStrip').getBoundingClientRect().top-header.bottom;
+                    }"""),0)
+
     def test_inventory(self):
         self.assertEqual(hashlib.sha256(self.payload.encode()).hexdigest(),
-                         "5865b18501160be5186bda63c6383a72ec6ca139a8203fd0209216bc80a61ec8")
+                         "b4b82d52c8c4102560c595d50ec43dc3fc9976f4b35301df84d49a20e4787444")
         d = self.db
         for key in ("sections", "categories", "videos", "items"):
             self.assertEqual(len(d[key]), len({row["id"] for row in d[key]}))
@@ -675,6 +722,10 @@ class Catalog(unittest.TestCase):
         # Fingerprint of the v6 public export, excluding only the reviewed memberships.
         base = json.loads(self.payload)
         base.pop("people")
+        base["sections"] = [s for s in base["sections"] if s["id"] != "war-seminar"]
+        next(c for c in base["categories"] if c["id"] == "war-seminar")["section"] = "war"
+        for key, name in (("v033-full","Прия Гауранга дас"),("v028-full","Даянанда Рама дас")):
+            next(i for i in base["items"] if i["id"] == key)["keywords"].remove(name)
         base["videos"] = [v for v in base["videos"] if v["id"] != "Mu3WB5fEOSk"]
         base["items"] = [i for i in base["items"] if i["video"] != "Mu3WB5fEOSk"]
         base["categories"] = [c for c in base["categories"] if c["id"] not in {"about-library","varna-economy"}]
@@ -792,7 +843,7 @@ class Catalog(unittest.TestCase):
         cats = self.db["categories"]
         active = [c for c in cats if c["active"]]
         sections = self.db["sections"]
-        self.assertEqual((len(active), len(sections)), (49, 8))
+        self.assertEqual((len(active), len(sections)), (49, 9))
         page = self.page
         page.locator("#allVideos").click()
 
@@ -811,7 +862,7 @@ class Catalog(unittest.TestCase):
                     videos = {"video:" + i["video"] for i in items}
                     expect_video = video_mode or (not fragments and bool(videos))
                     expected = videos if expect_video else fragments
-                    attr = "data-cat" if category else "data-section-select"
+                    attr = "data-cat" if category or row.get("category") else "data-section-select"
                     button = page.locator(f'#categories [{attr}="{row["id"]}"]')
                     for details in button.locator("xpath=ancestor::details").all():
                         if not details.evaluate("d => d.open"):
@@ -838,7 +889,8 @@ class Catalog(unittest.TestCase):
                 p.locator("#currentTopic").click()
             branch=p.locator('[data-branch="section:war"]')
             branch.locator(":scope > summary").click()
-            seminar=branch.locator('[data-cat="war-seminar"]')
+            expect(branch.locator('[data-cat="war-seminar"]')).to_have_count(0)
+            seminar=p.locator('#categories > [data-branch="section:war"] + [data-cat="war-seminar"]:has(+ [data-branch="section:varna"])')
             expect(seminar.locator("small")).to_have_text("23 видео")
             seminar.click()
             for cat in ("war-seminar","chisinau-marches","ukraine-kirtans"):

@@ -1,4 +1,5 @@
 """Exercise public /rama-db/ links with JS enabled and disabled."""
+import re
 from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -110,7 +111,8 @@ class SeoBrowser(unittest.TestCase):
         p = self.new_page(java_script_enabled=False)
         p.goto(self.base)
         p.locator("footer").get_by_role("link",name="Тематический указатель",exact=True).click()
-        p.get_by_role("link",name="Война в Украине и общество",exact=True).click()
+        war = p.locator("#themeIndex section").filter(has=p.get_by_role("heading",name="Война в Украине и общество",exact=True))
+        expect(war.get_by_role("link",name="Семинар о войне в Украине")).to_have_count(0)
         p.get_by_role("link",name="Семинар о войне в Украине",exact=True).click()
         expect(p.locator("h1")).to_have_text("Семинар о войне в Украине")
         p.locator("main h2 a").first.click()
@@ -216,6 +218,9 @@ class SeoBrowser(unittest.TestCase):
         cdp.send("Network.enable")
         cdp.send("Network.emulateNetworkConditions",{"offline":False,"latency":180,"downloadThroughput":62500,"uploadThroughput":31250})
         p.goto(self.base+"topics/",wait_until="domcontentloaded")
-        expect(p.locator("[data-topic] > div > a")).to_have_count(49)
+        expect(p.locator("[data-topic]")).to_have_count(49)
+        p.locator("#indexQuery").fill("Семинар о войне")
+        expect(p.locator("[data-topic]:visible")).to_have_count(1)
+        expect(p.locator("[data-topic]:visible h2 a")).to_have_attribute("href",re.compile("seminars/war-seminar/"))
         p.locator("#indexQuery").fill("Бхагавад")
         expect(p.locator("[data-topic]:visible > div > a")).to_have_text(["Бхагавад-гита"])
