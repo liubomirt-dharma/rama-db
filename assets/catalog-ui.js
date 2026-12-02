@@ -23,7 +23,7 @@ const fragments = index.filter(isTimedFragment);
 const chapterVideos = new Set(fragments.map(item=>item.video));
 const videoIndex = [...vidMap.values()].map(v => {
   const items = chapters.get(v.id) || [];
-  const cats = [...new Set(items.flatMap(i=>i.cats || []))];
+  const cats = [...new Set(items.filter(i=>i.type!=='service').flatMap(i=>i.cats || []))];
   const topics = items.map(i=>[i.title,...(i.keywords || [])].join(' '));
   return {
     id:'video:'+v.id, video:v.id, v, title:v.title, type:'video', cats,
@@ -927,7 +927,8 @@ document.addEventListener('click', event => {
   } else if (!indexMenu.contains(event.target)) indexMenu.open=false;
 });
 indexMenu.addEventListener('focusout', event => {
-  if (!indexMenu.contains(event.relatedTarget)) indexMenu.open = false;
+  // A tap in WebKit can blur the summary without focusing the tapped link.
+  if (event.relatedTarget && !indexMenu.contains(event.relatedTarget)) indexMenu.open = false;
 });
 document.addEventListener('keydown', event => {
   if (indexMenu.open && event.key === 'Escape') {

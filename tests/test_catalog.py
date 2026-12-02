@@ -934,7 +934,7 @@ class Catalog(unittest.TestCase):
         for path in ("videos/","topics/"):
             p.locator("#indexMenu summary").click()
             p.locator(f'#indexMenu a[href="{path}"]').click()
-            self.assertTrue(p.url.endswith(path))
+            expect(p).to_have_url(self.url+path)
             p.go_back()
             self.assertFalse(p.locator("#indexMenu").evaluate("el=>el.open"))
 
@@ -1189,7 +1189,7 @@ class Catalog(unittest.TestCase):
         for old_type in ("overview", "service"):
             p.goto(self.url + "#kind=" + old_type)
             expect(p.locator("#kind")).to_have_value("fragment")
-            self.assertNotIn("kind=", p.url)
+            expect(p).to_have_url(self.url)
         p.locator("#kind").select_option("video")
         self.assertEqual(ids(), all_ids)
         war = p.locator('[data-branch="section:war"]')
@@ -1214,6 +1214,7 @@ class Catalog(unittest.TestCase):
         p.locator("#search").press("Enter")
         self.assertEqual(self.count(), 0)
         self.header_item(p,"#allVideos").click()
+        expect(p.locator("#heading")).to_have_text("Все видео")
         self.assertEqual(ids(), all_ids)
         self.assertEqual(p.locator("#sort").input_value(), "new")
         self.assertEqual(p.locator("#search").input_value(), "")
