@@ -85,12 +85,11 @@ class Catalog(unittest.TestCase):
                         links = p.locator(".drawer-indexes a:visible")
                         close = p.locator("#drawerClose")
                     else:
-                        close = p.locator("#indexMenu summary")
-                        close.click()
-                        links = p.locator("#indexMenu a:visible")
+                        close = None
+                        links = p.locator(".header-secondary .nav-item")
                     self.assertEqual(links.evaluate_all("as=>as.map(a=>a.getAttribute('href'))"),
                                      ["videos/", "topics/"])
-                    close.click()
+                    if close: close.click()
                     for stat in p.locator("#stats a").all():
                         self.assertGreaterEqual(stat.bounding_box()["height"], 44)
         p.goto(self.url + "#cat=gita&sort=old")
@@ -1000,12 +999,14 @@ class Catalog(unittest.TestCase):
                     p.reload()
                     menu=p.locator("#indexMenu")
                     summary=menu.locator("summary")
-                    summary.click()
+                    if w<1024: summary.click()
+                    else: expect(menu).to_be_hidden()
                     for href in ("videos/","topics/"):
-                        link=menu.locator(f'a[href="{href}"]')
+                        link=(menu if w<1024 else p.locator(".header-secondary")).locator(f'a[href="{href}"]')
                         expect(link).to_be_in_viewport()
                         self.assertGreaterEqual(link.bounding_box()["height"],44)
                     self.assertEqual(p.evaluate("document.documentElement.scrollWidth"),w)
+                    if w>=1024: continue
                     p.keyboard.press("Escape")
                     expect(summary).to_be_focused()
                     summary.click()
@@ -1473,7 +1474,7 @@ class Catalog(unittest.TestCase):
 
     def test_touch_navigation_and_shortcuts(self):
         p = self.page
-        for link in p.locator("#quick a").all():
+        for link in p.locator("#quick a:visible").all():
             href = link.get_attribute("href")
             link.click()
             if "directory" in href:

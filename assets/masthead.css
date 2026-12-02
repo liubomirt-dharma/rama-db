@@ -22,8 +22,8 @@ header:has(.rama-brand) {
   display:inline-flex;align-items:center;gap:clamp(5px,1vw,16px);
   color:inherit;text-decoration:none;flex:none;
 }
-.rama-brand::before {
-  content:"";display:block;height:var(--art-height);aspect-ratio:584 / 390;
+.rama-art {
+  position:relative;overflow:hidden;display:block;height:var(--art-height);aspect-ratio:584 / 390;
   background:url("rama-archer.webp") left center / contain no-repeat;
   mask-image:linear-gradient(90deg,transparent,#000 3%,#000 92%,transparent);
 }
@@ -48,7 +48,7 @@ header:has(.rama-brand) {
 .headerinner .nav-item:is(:hover,:focus-visible,:active,[aria-current]),
 .headerinner details[open] > summary {color:#ffcf79}
 .headerinner :is(a,button,summary):focus-visible {outline:2px solid #ffcf79;outline-offset:-3px}
-.headerinner #indexMenu {position:relative;border:0;margin:0;padding:0}
+.headerinner #indexMenu {display:none;position:relative;border:0;margin:0;padding:0}
 .headerinner summary {list-style:none}
 .headerinner summary::-webkit-details-marker {display:none}
 #globalMenuPanel {
@@ -73,7 +73,7 @@ header:has(.rama-brand) {
     display:grid;grid-template-columns:minmax(0,1fr);gap:0;padding-inline:0;
   }
   .rama-brand {justify-self:start;margin-right:calc(78px + env(safe-area-inset-right));gap:clamp(4px,1.6vw,12px)}
-  .rama-brand::before {
+  .rama-art {
     mask-image:linear-gradient(90deg,transparent,#000 3%,#000 92%,transparent),
                linear-gradient(180deg,#000 84%,transparent);
     mask-composite:intersect;
@@ -86,7 +86,7 @@ header:has(.rama-brand) {
   .headerinner .wide-only,.headerinner #theme.wide-only {display:none}
   .headerinner .compact-only,#globalMenuPanel .compact-only {display:inline-flex}
   .headerinner #indexMenu {
-    position:absolute;right:max(4px,env(safe-area-inset-right));top:calc(env(safe-area-inset-top) + 3px);
+    display:block;position:absolute;right:max(4px,env(safe-area-inset-right));top:calc(env(safe-area-inset-top) + 3px);
   }
   #indexMenu summary {border:1px solid #56717b;padding-inline:8px;color:#f5efdc}
   #globalMenuPanel {max-height:calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 52px)}
@@ -95,7 +95,7 @@ header:has(.rama-brand) {
 @media(max-width:719px) {
   .headerinner nav {flex-wrap:wrap;row-gap:0}
   .rama-brand {min-width:0;max-width:calc(100% - 84px - env(safe-area-inset-right))}
-  .rama-brand::before {flex:0 1 auto;min-width:0}
+  .rama-art {flex:0 1 auto;min-width:0}
 }
 @media(min-width:720px) and (max-width:1023px) {
   .headerinner {display:flex;padding-right:calc(86px + env(safe-area-inset-right))}
@@ -116,4 +116,62 @@ header:has(.rama-brand) {
     display:grid;grid-template-columns:auto auto minmax(0,max-content);align-items:stretch;
   }
   .headerinner nav > .nav-item {white-space:normal;overflow-wrap:anywhere}
+}
+
+.header-secondary {display:none}
+.quote-link {
+  display:inline-flex;align-items:center;justify-content:center;gap:.45em;min-width:0;
+  padding:4px 9px;border:1px solid #b198584f;border-radius:6px;color:#ffcf79;
+  font:600 .85rem/1.2 system-ui,sans-serif;text-decoration:none;
+}
+.quote-link [aria-hidden] {flex:none}
+.quote-link:hover,.quote-link:focus-visible {color:#ffe0a3;border-color:#b19858}
+#globalMenuPanel .quote-link {color:var(--gold);white-space:normal}
+#globalMenuPanel {width:min(300px,calc(100vw - 16px))}
+#topicStrip .quote-link {color:var(--gold);min-height:44px;max-width:65%;border:0;padding:2px 0;font-size:.8rem;text-align:right}
+#topicStrip .quote-link [aria-hidden]:first-child {display:none}
+#currentTopic {min-width:0}
+@media(min-width:1024px) {
+  .headerinner nav {flex:1;min-width:0;flex-wrap:wrap;gap:0 clamp(3px,.5vw,10px)}
+  .header-secondary {flex:0 0 100%;display:flex;align-items:center;justify-content:flex-end;gap:clamp(4px,.8vw,16px)}
+  .header-secondary .quote-link {max-width:100%;text-align:center}
+  .header-secondary .nav-item {min-width:0;white-space:normal;text-align:center}
+  .headerinner {padding-block-end:3px}
+}
+@media (min-width:1024px) and (max-width:1250px) {
+  .header-secondary .quote-link {max-width:17em}
+}
+.rama-art i {position:absolute;inset:0;pointer-events:none;background:inherit}
+.leaves-left {
+  clip-path:polygon(0 0,22% 0,22% 33%,10% 38%,10% 58%,0 58%);
+  mask-image:radial-gradient(ellipse 17% 22% at 4% 24%,#000 62%,transparent);
+  transform-origin:0% 46%;
+}
+.leaves-lower {
+  clip-path:polygon(55% 78%,76% 78%,76% 100%,49% 100%,54% 92%);
+  mask-image:radial-gradient(ellipse 14% 13% at 62% 94%,#000 66%,transparent);
+  transform-origin:51% 100%;
+}
+.crown-rays {
+  clip-path:polygon(30% 0,55% 0,55% 19%,50% 19%,48% 16%,43% 15.5%,40% 16.5%,37% 18%,35% 21%,30% 24%);
+  mask-image:radial-gradient(ellipse 12% 6% at 43% 16%,#000 58%,transparent);
+  filter:brightness(1.32);opacity:0;
+}
+@media (hover:none),(prefers-reduced-motion:reduce) {.rama-art i{display:none}}
+@media(min-width:1400px) {
+  .headerinner nav.wide-row {display:grid;grid-template-columns:repeat(8,max-content);justify-content:end}
+  .wide-row .header-secondary {display:contents}
+  .wide-row .header-secondary a[href$="videos/"] {grid-row:1;grid-column:5}
+  .wide-row .header-secondary a[href$="topics/"] {grid-row:1;grid-column:6}
+  .wide-row #saved {grid-row:1;grid-column:7}
+  .wide-row #theme {grid-row:1;grid-column:8}
+  .wide-row .header-secondary .quote-link {grid-row:2;grid-column:1/-1;justify-self:end;max-width:none;min-height:32px}
+}
+@media(max-width:359px) {
+  #topicStrip .quote-link {max-width:73%}
+}
+/* Keep the masked raster on the same surface at rest and during a pointer interaction. */
+@media (hover:hover) and (pointer:fine) and (prefers-reduced-motion:no-preference) {
+  .rama-art .leaves-left,.rama-art .leaves-lower {will-change:transform}
+  .rama-art .crown-rays {will-change:opacity}
 }
