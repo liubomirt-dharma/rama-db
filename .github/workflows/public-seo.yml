@@ -29,8 +29,20 @@ jobs:
           else
             path='dynamic/pages/pages-build-deployment'
           fi
-          run=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs?branch=main&status=success&per_page=100" |
-            jq -er --arg path "$path" 'first(.workflow_runs[] | select(.path == $path)) | .id')
+          # A concurrent Pages build may still be publishing this main revision.
+          # Search the live run list and match the revision before comparing files.
+          for attempt in {1..36}; do
+            run=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs?per_page=100" |
+              jq -r --arg path "$path" --arg sha "$GITHUB_SHA" --arg ref "$GITHUB_REF_NAME" '
+                first(.workflow_runs[] | select(.path == $path and .head_branch == "main"
+                  and .conclusion == "success" and ($ref != "main" or .head_sha == $sha))) | .id // empty')
+            if [ -n "$run" ]; then break; fi
+            sleep 8
+          done
+          if [ -z "$run" ]; then
+            echo "::error::No successful publication found for $GITHUB_SHA"
+            exit 1
+          fi
           echo "Published artifact from run $run" >> "$GITHUB_STEP_SUMMARY"
           echo "run=$run" >> "$GITHUB_OUTPUT"
           jq -r '"source=\(.build_type) \(.source.branch // "")\(.source.path // "")"' "$RUNNER_TEMP/pages.json" >> "$GITHUB_OUTPUT"
