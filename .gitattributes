@@ -1,0 +1,4 @@
+# Keep the bytes used for masthead resource versions identical on every checkout.
+assets/masthead.css text eol=lf
+assets/seo.css text eol=lf
+assets/global-navigation.js text eol=lf

@@ -197,7 +197,13 @@ def main():
     results={}
     def save():
         (out/"report.json").write_text(json.dumps(results,indent=2,ensure_ascii=False),encoding="utf-8")
-    with sync_playwright() as pw,tempfile.TemporaryDirectory() as profile:
+    expected={}
+    if not args.observe:
+        for filename in RESOURCES:
+            content=(subprocess.check_output(["git","show","HEAD:assets/"+filename],cwd=ROOT)
+                     if args.url==SITE else (ROOT/"assets"/filename).read_bytes())
+            expected[filename]=hashlib.sha256(content).hexdigest()
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as profile,sync_playwright() as pw:
         options=dict(headless=args.headless,args=["--window-position=0,0","--window-size=1440,900"])
         if sys.platform=="win32": options["channel"]="chrome"
         else: options["executable_path"]=shutil.which("google-chrome") or shutil.which("chromium")
@@ -227,7 +233,7 @@ def main():
                 digest=hashlib.sha256(r.body()).hexdigest()
                 m["resourceHashes"][filename]=digest
                 if not args.observe:
-                    assert r.ok and digest==hashlib.sha256((ROOT/"assets"/filename).read_bytes()).hexdigest(),(route,filename)
+                    assert r.ok and digest==expected[filename],(route,r.url,r.status,digest,expected[filename])
                     if filename.endswith(".webp"): assert urlsplit(r.url).query=="v="+digest[:12],r.url
             m["serviceWorker"]=page.evaluate("!!navigator.serviceWorker?.controller")
             page.remove_listener("response",response)
