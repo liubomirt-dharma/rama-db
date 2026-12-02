@@ -1,0 +1,54 @@
+name: Compare published mastheads in desktop Chrome
+on:
+  workflow_dispatch:
+  push:
+    branches-ignore: [main]
+    paths:
+      - 'assets/global-navigation.js'
+      - 'assets/masthead.css'
+      - 'tests/inspect_masthead.py'
+      - '.github/workflows/masthead-inspection.yml'
+permissions:
+  contents: read
+jobs:
+  chrome:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 24
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install playwright Pillow numpy
+      - if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          command -v ffmpeg || { sudo apt-get update -qq && sudo apt-get install -y ffmpeg; }
+          args=()
+          if [ "$GITHUB_EVENT_NAME" = push ]; then
+            python -m http.server 8766 --directory .. >/dev/null 2>&1 &
+            args+=(--url http://127.0.0.1:8766/rama-db/)
+          fi
+          xvfb-run -a -s '-screen 0 1440x900x24' python tests/inspect_masthead.py "${args[@]}" --out results --video
+      - if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $options = @()
+          if ($env:GITHUB_EVENT_NAME -eq "push") {
+            python tests/inspect_masthead.py --observe --out before
+            if ($LASTEXITCODE) { exit $LASTEXITCODE }
+            Start-Process python -ArgumentList "-m","http.server","8766","--directory",".." -WindowStyle Hidden
+            $options = @("--url","http://127.0.0.1:8766/rama-db/")
+          }
+          python tests/inspect_masthead.py @options --out results
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: chrome-masthead-${{ runner.os }}
+          path: |
+            before/
+            results/

@@ -257,6 +257,47 @@ class SeoBrowser(unittest.TestCase):
         self.assertIsNone(opened.value.evaluate("window.opener"))
         expect(p).to_have_url(original)
 
+    def test_masthead_consistency(self):
+        from header_consistency import compare
+        for theme in ("dark","light"):
+            p=self.new_page()
+            p.add_init_script(f"localStorage.setItem('rama-theme','{theme}')")
+            p.add_init_script("localStorage.setItem('rama-favorites',JSON.stringify(['video:Mu3WB5fEOSk']))")
+            compare(p,self.base)
+            expect(p.locator("#savedCount")).to_have_text("(1)")
+            p.close()
+
+    def test_motion_diagnostics_and_restore(self):
+        page=self.new_page(viewport={"width":1440,"height":850})
+        path=self.base+"video/Mu3WB5fEOSk/?t=0"
+        page.goto(path)
+        self.assertEqual(page.locator(".motion-diagnostics").count(),0)
+        page.goto(path+"&debugMotion=1")
+        panel=page.locator(".motion-diagnostics")
+        expect(panel).to_be_visible()
+        panel.get_by_role("button",name="Запустить анимацию").click()
+        brand=page.locator(".rama-brand")
+        self.assertEqual(brand.evaluate("e=>e.getAnimations({subtree:true}).length"),4)
+        panel.get_by_role("button",name="Остановить анимацию").click()
+        self.assertEqual(brand.evaluate("e=>e.getAnimations({subtree:true}).length"),0)
+        panel.get_by_role("button",name="По наведению").click()
+        page.locator(".rama-art").hover()
+        page.evaluate("window.dispatchEvent(new Event('blur'));window.dispatchEvent(new Event('focus'))")
+        page.wait_for_timeout(850)
+        self.assertEqual(brand.evaluate("e=>e.getAnimations({subtree:true}).length"),4)
+        page.reload()
+        page.wait_for_function("document.querySelector('.rama-brand').getAnimations({subtree:true}).length===4")
+        # Real in-site navigation retains the referrer and keeps the physical mouse stationary.
+        page.locator('.header-secondary a[href$="topics/"]').focus()
+        page.keyboard.press("Enter")
+        page.wait_for_url(self.base+"topics/")
+        page.go_back()
+        page.wait_for_function("document.querySelector('.rama-brand').getAnimations({subtree:true}).length===4")
+        page.emulate_media(reduced_motion="reduce")
+        panel.get_by_role("button",name="Запустить анимацию").click()
+        expect(panel.locator("output")).to_contain_text("уменьшение движения")
+        self.assertEqual(brand.evaluate("e=>e.getAnimations({subtree:true}).length"),0)
+
     def test_brand_motion_preferences(self):
         p=self.new_page(reduced_motion="no-preference",viewport={"width":1440,"height":850})
         p.goto(self.base)
@@ -357,7 +398,7 @@ class SeoBrowser(unittest.TestCase):
         pos=letters["y"]
         page.mouse.move(letters["x"]+10,pos+10)
         self.assertAlmostEqual(title.bounding_box()["y"],pos,delta=.55)
-        self.assertEqual(brand.evaluate("b=>b.getAnimations({subtree:true}).length"),4)
+        self.assertEqual(brand.evaluate("b=>b.getAnimations({subtree:true}).filter(a=>a.effect.getTiming().iterations===Infinity).length"),4)
         page.emulate_media(reduced_motion="reduce")
         page.wait_for_function("!document.querySelector('.rama-brand').getAnimations({subtree:true}).length")
 
@@ -392,6 +433,7 @@ class SeoBrowser(unittest.TestCase):
 
     def test_watch_favorite_tracks_selected_record(self):
         p=self.new_page(viewport={"width":390,"height":844},is_mobile=True,has_touch=True)
+        p.route("https://www.youtube-nocookie.com/embed/**",lambda r:r.fulfill(content_type="text/html",body="<title>Player</title>"))
         url=self.base+"video/UWnHGLpapCw/"
         full="video:UWnHGLpapCw"
         p.goto(url)

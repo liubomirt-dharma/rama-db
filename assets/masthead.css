@@ -3,12 +3,13 @@ header:has(.rama-brand) {
   --art-height:clamp(84px,7vw,108px);
   --title-size:clamp(14px,1.18vw,19px);
   --masthead-end:#111b1e;
-  color:#f5efdc;
+  --quote-color:#ffcf79;--quote-hover:#ffe0a3;
+  border-bottom:1px solid var(--line);font:16px/1.55 system-ui,sans-serif;
+  overflow-wrap:normal;color:#f5efdc;
   background:linear-gradient(90deg,var(--masthead-end) 0 2px,#003145 18px,
     #003145 calc(var(--art-height) * 1.7),#092a36 49%,var(--masthead-end) 91%);
 }
 .seo-page .index-header {
-  --art-height:64px;--title-size:13px;
   display:block;position:sticky;inset-block-start:0;z-index:5;
   max-width:none;margin:0;padding:0;
 }
@@ -24,7 +25,7 @@ header:has(.rama-brand) {
 }
 .rama-art {
   position:relative;overflow:hidden;display:block;height:var(--art-height);aspect-ratio:584 / 390;
-  background:url("rama-archer.webp") left center / contain no-repeat;
+  background:url("rama-archer.webp?v=bb5e6bd58722") left center / contain no-repeat;
   mask-image:linear-gradient(90deg,transparent,#000 3%,#000 92%,transparent);
 }
 .rama-title {
@@ -68,7 +69,6 @@ header:has(.rama-brand) {
 .headerinner .compact-only,#globalMenuPanel .compact-only {display:none}
 @media(max-width:1023px) {
   header:has(.rama-brand) {--art-height:clamp(56px,11vw,72px);--title-size:clamp(12px,2.55vw,16px)}
-  .seo-page .index-header {--art-height:52px;--title-size:12px}
   .headerinner {
     display:grid;grid-template-columns:minmax(0,1fr);gap:0;padding-inline:0;
   }
@@ -121,11 +121,11 @@ header:has(.rama-brand) {
 .header-secondary {display:none}
 .quote-link {
   display:inline-flex;align-items:center;justify-content:center;gap:.45em;min-width:0;
-  padding:4px 9px;border:1px solid #b198584f;border-radius:6px;color:#ffcf79;
+  padding:4px 9px;border:1px solid #b198584f;border-radius:6px;color:var(--quote-color,#ffcf79);
   font:600 .85rem/1.2 system-ui,sans-serif;text-decoration:none;
 }
 .quote-link [aria-hidden] {flex:none}
-.quote-link:hover,.quote-link:focus-visible {color:#ffe0a3;border-color:#b19858}
+.quote-link:hover,.quote-link:focus-visible {color:var(--quote-hover,#ffe0a3);border-color:#b19858}
 #globalMenuPanel .quote-link {color:var(--gold);white-space:normal}
 #globalMenuPanel {width:min(300px,calc(100vw - 16px))}
 #topicStrip .quote-link {color:var(--gold);min-height:44px;max-width:65%;border:0;padding:2px 0;font-size:.8rem;text-align:right}
@@ -133,23 +133,24 @@ header:has(.rama-brand) {
 #currentTopic {min-width:0}
 @media(min-width:1024px) {
   .headerinner nav {flex:1;min-width:0;flex-wrap:wrap;gap:0 clamp(3px,.5vw,10px)}
-  .header-secondary {flex:0 0 100%;display:flex;align-items:center;justify-content:flex-end;gap:clamp(4px,.8vw,16px)}
+  .header-secondary {flex:0 1 100%;min-width:0;display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:clamp(4px,.8vw,16px)}
   .header-secondary .quote-link {max-width:100%;text-align:center}
-  .header-secondary .nav-item {min-width:0;white-space:normal;text-align:center}
+  .header-secondary .nav-item {min-width:0;text-align:center}
   .headerinner {padding-block-end:3px}
 }
 @media (min-width:1024px) and (max-width:1250px) {
   .header-secondary .quote-link {max-width:17em}
+  .header-secondary .nav-item {white-space:normal}
 }
 /* All four transparent plates share the original drawing's coordinate system. */
 .rama-art::before,.rama-art i {
   position:absolute;inset:0;pointer-events:none;background: left center / contain no-repeat;
 }
 @media (prefers-reduced-motion:no-preference) {
-  .rama-art::before {content:"";background-image:url("rama-leaves-backdrop.webp")}
-  .rama-art .leaves-left {background-image:url("rama-leaves-upper.webp");transform-origin:0% 47%;will-change:transform}
-  .rama-art .leaves-lower {background-image:url("rama-leaves-lower.webp");transform-origin:51% 100%;will-change:transform}
-  .rama-art .crown-rays {background-image:url("rama-rays.webp");opacity:0;will-change:opacity}
+  .rama-art::before {content:"";background-image:url("rama-leaves-backdrop.webp?v=fb31e4be6702")}
+  .rama-art .leaves-left {background-image:url("rama-leaves-upper.webp?v=aba3d0abbf6e");transform-origin:0% 47%;will-change:transform}
+  .rama-art .leaves-lower {background-image:url("rama-leaves-lower.webp?v=172bc2fe326f");transform-origin:51% 100%;will-change:transform}
+  .rama-art .crown-rays {background-image:url("rama-rays.webp?v=fef8f343f979");opacity:0;will-change:opacity}
 }
 @media (prefers-reduced-motion:reduce) {.rama-art i {display:none}}
 @media(min-width:1400px) {
@@ -164,3 +165,44 @@ header:has(.rama-brand) {
 @media(max-width:359px) {
   #topicStrip .quote-link {max-width:73%}
 }
+
+
+/* Keep the cycle phase while its amplitude returns to zero on pointer exit. */
+@property --rama-amplitude {syntax:"<number>";inherits:true;initial-value:1}
+@keyframes rama-upper {
+  0%,100% {transform:translateX(0) rotate(0)}
+  38% {transform:translateX(calc(3.2px * var(--rama-amplitude))) rotate(calc(5.6deg * var(--rama-amplitude)))}
+}
+@keyframes rama-lower {
+  0%,100% {transform:translateX(0) rotate(0)}
+  43% {transform:translateX(calc(-3px * var(--rama-amplitude))) rotate(calc(-4.7deg * var(--rama-amplitude)))}
+}
+@keyframes rama-light {0%,100% {opacity:0} 40% {opacity:var(--rama-amplitude)}}
+@keyframes rama-lettering {
+  0%,100% {transform:translateY(0)}
+  39% {transform:translateY(calc(-5.4px * var(--rama-amplitude)))}
+}
+@media (prefers-reduced-motion:no-preference) {
+  .rama-brand[data-cycle] {transition:--rama-amplitude 760ms ease-out}
+  .rama-brand .leaves-left {animation:var(--upper,none) 4.4s ease-in-out infinite}
+  .rama-brand .leaves-lower {animation:var(--lower,none) 5.2s ease-in-out infinite}
+  .rama-brand .crown-rays {animation:var(--light-cycle,none) 4.8s ease-in-out infinite}
+  .rama-brand .rama-title {will-change:transform;animation:var(--lettering,none) 4.6s ease-in-out infinite}
+  .rama-brand[data-cycle] {--upper:rama-upper;--lower:rama-lower;--light-cycle:rama-light;--lettering:rama-lettering}
+  .rama-brand[data-returning] {--rama-amplitude:0}
+  .rama-brand[data-returning] :is(i,.rama-title) {animation-play-state:paused}
+}
+@media (prefers-reduced-motion:no-preference) and (any-hover:hover) and (any-pointer:fine) {
+  .rama-brand:hover:not([data-touch],[data-inhibit],[data-outside]) {
+    --upper:rama-upper;--lower:rama-lower;--light-cycle:rama-light;--lettering:rama-lettering
+  }
+}
+.motion-diagnostics {
+  position:fixed;inset:auto 8px 8px auto;z-index:100;
+  width:min(28rem,calc(100% - 16px));max-height:65dvh;overflow:auto;
+  background:#16252b;color:#faf4e4;border:1px solid #997f55;border-radius:8px;
+  padding:10px;font:14px/1.35 system-ui,sans-serif;box-sizing:border-box;
+}
+.motion-diagnostics pre {max-height:32dvh;overflow:auto;white-space:pre-wrap;font:12px/1.3 monospace}
+.motion-diagnostics button {border:1px solid #8c795a;border-radius:4px;padding:6px;margin:2px;color:#ffcf79;background:#21333a;cursor:pointer}
+.motion-diagnostics output {display:block}
