@@ -9,10 +9,10 @@ const RamaFavorites = (() => {
   }
   let ids = read();
   const label = saved => saved ? 'Убрать из избранного' : 'Добавить в избранное';
-  function button(id) {
+  function button(id, iconOnly=false) {
     const saved = ids.has(id);
     const encoded = id.replace(/[&"<>]/g, c => ({'&':'&amp;', '"':'&quot;', '<':'&lt;', '>':'&gt;'}[c]));
-    return `<button type="button" class="bookmark" aria-pressed="${saved}" aria-label="${label(saved)}" title="${label(saved)}" data-bookmark="${encoded}"><span aria-hidden="true" class="favorite-star"></span>Избранное</button>`;
+    return `<button type="button" class="bookmark" aria-pressed="${saved}" aria-label="${label(saved)}" title="${label(saved)}" data-bookmark="${encoded}"><span aria-hidden="true" class="favorite-star"></span>${iconOnly ? '' : 'Избранное'}</button>`;
   }
   function notify(detail) {
     for (const el of document.querySelectorAll('[data-bookmark]')) {
