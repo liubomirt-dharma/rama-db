@@ -55,7 +55,7 @@ def desktop_pointer():
         x.XFlush(display)
     return move
 
-def sample(page, out, label, record=False):
+def sample(page, out, label, headed=False, record=False):
     brand=page.locator(".rama-brand")
     # Layout and decoded CSS images must be ready before the neutral reference frame.
     page.evaluate(r"""async()=>{await document.fonts.ready;
@@ -78,7 +78,7 @@ def sample(page, out, label, record=False):
         return (el["x"]+el["width"]*x,el["y"]+el["height"]*y)
     move=page.mouse.move
     recorder=None
-    if record:
+    if headed:
         native=desktop_pointer()
         page.mouse.move(549,399)
         page.mouse.move(550,400)
@@ -142,7 +142,7 @@ def main():
                 browser=None
             else:
                 browser=pw.chromium.launch(**options)
-                ctx=browser.new_context(viewport={"width":1440,"height":900},device_scale_factor=1)
+                ctx=browser.new_context(no_viewport=True) if not args.headless else browser.new_context(viewport={"width":1440,"height":900})
             page=ctx.pages[0] if ctx.pages else ctx.new_page()
             page.on("pageerror",lambda exc:errors.append(str(exc)))
             loaded={}
@@ -165,7 +165,7 @@ def main():
               document.addEventListener('pointermove',e=>window.lastPointer=[e.screenX-e.clientX,e.screenY-e.clientY]);
               for(const type of ['pointerenter','pointerleave','mouseenter','mouseleave']) b.addEventListener(type,e=>{
                 brandEvents.push([type,e.pointerType,document.elementFromPoint(e.clientX,e.clientY)?.className])})}""")
-            result=sample(page,args.out,label,record=not args.headless and not browser)
+            result=sample(page,args.out,label,headed=not args.headless,record=not args.headless and not browser)
             result["browser"]=session.send("Browser.getVersion")["product"]
             result["console"]=console
             result["assets"]=page.evaluate(r"""[...new Set(performance.getEntriesByType('resource')
