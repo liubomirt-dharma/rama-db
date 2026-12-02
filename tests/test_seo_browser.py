@@ -34,8 +34,13 @@ class SeoBrowser(unittest.TestCase):
         cls.base = f"http://127.0.0.1:{server.server_port}/rama-db/"
         pw = sync_playwright().start()
         cls.addClassCleanup(pw.stop)
-        cls.chromium = (pw.webkit.launch() if os.environ.get("RAMA_TEST_BROWSER")=="webkit" else
-                        pw.chromium.launch(executable_path=shutil.which("chromium")))
+        browser=os.environ.get("RAMA_TEST_BROWSER","chromium")
+        if browser=="msedge":
+            cls.chromium=pw.chromium.launch(channel="msedge")
+        elif browser=="chromium":
+            cls.chromium=pw.chromium.launch(executable_path=shutil.which("chromium"))
+        else:
+            cls.chromium=getattr(pw,browser).launch()
         cls.addClassCleanup(cls.chromium.close)
 
     def new_page(self, **kwargs):
@@ -130,7 +135,7 @@ class SeoBrowser(unittest.TestCase):
                 toggle.tap()
                 expect(toggle).to_have_attribute("aria-expanded","true")
                 self.assertEqual(header,p.locator("header").bounding_box())
-                links=p.locator("#globalMenuPanel a:visible")
+                links=p.locator("#globalMenuPanel a:not(.quote-link):visible")
                 self.assertEqual(links.all_text_contents(),["Каталог","Все видео","Все видеофрагменты","Личности",
                                   "Хронологический указатель","Тематический указатель","Избранное"])
                 self.assertEqual(links.evaluate_all("links=>links.map(a=>a.href)"),
@@ -180,17 +185,10 @@ class SeoBrowser(unittest.TestCase):
     def test_compact_indexes_and_navigation(self):
         p = self.new_page(viewport={"width":1440,"height":900})
         p.goto(self.base)
-        menu = p.locator("#indexMenu")
-        menu.locator("summary").focus()
+        expect(p.locator("#indexMenu")).to_be_hidden()
+        link=p.locator('.header-secondary a[href="videos/"]')
+        link.focus()
         p.keyboard.press("Enter")
-        expect(menu.locator('a[href="videos/"]')).to_be_visible()
-        p.keyboard.press("Escape")
-        expect(menu.locator("summary")).to_be_focused()
-        menu.locator("summary").click()
-        p.locator(".hero h1").click()
-        expect(menu.locator('a[href="videos/"]')).to_be_hidden()
-        menu.locator("summary").click()
-        menu.locator('a[href="videos/"]').click()
         releases = p.locator(".release-list li:visible")
         expect(releases).to_have_count(142)
         p.locator("#indexYear").select_option("2025")
@@ -215,6 +213,90 @@ class SeoBrowser(unittest.TestCase):
         p.locator("#currentTopic").click()
         p.locator(".drawer-indexes a").first.click()
         expect(p.locator("h1")).to_have_text("Хронологический указатель видео")
+
+    def test_shortcut_capacity_and_quotes(self):
+        p=self.new_page()
+        p.goto(self.base)
+        name="Цитаты Шрилы Прабхупады о войне и дхарме"
+        docs="https://docs.google.com/document/d/1vngO7l3ncHoQoQ11piaPDWIt6X3z3jQE9A6Z3QSBgzc/"
+        counts={}
+        for width in (320,360,375,390,430,480,768,1024,1280,1440,1920,2560):
+            with self.subTest(width=width):
+                p.set_viewport_size({"width":width,"height":850})
+                p.evaluate("()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))")
+                rows,count,last_id,extra_rows=p.locator("#quick").evaluate("""q=>{
+                  const visible=()=>[...q.children].filter(x=>x.offsetWidth);
+                  const lines=()=>new Set(visible().map(x=>x.offsetTop)).size;
+                  const before=[lines(),visible().length,visible().at(-1).id];
+                  const next=q.querySelector('a[hidden]');
+                  if (next) next.hidden=false;
+                  const extra=lines();
+                  if (next) next.hidden=true;
+                  return [...before,next?extra:null];
+                }""")
+                limit=3 if width<1024 else 2
+                self.assertLessEqual(rows,limit)
+                if extra_rows: self.assertGreater(extra_rows,limit)
+                self.assertEqual(last_id,"allTopics")
+                counts[width]=count
+                link=p.locator(("#topicStrip" if width<1024 else ".header-secondary")+" .quote-link")
+                expect(link).to_have_accessible_name(name)
+                expect(link).to_have_attribute("href",docs)
+                expect(link).to_have_attribute("rel","noopener noreferrer")
+                if width<1024:
+                    self.assertGreaterEqual(link.bounding_box()["height"],44)
+                    self.assertLessEqual(p.locator("#currentTopic").bounding_box()["x"],link.bounding_box()["x"])
+                self.assertEqual(p.evaluate("document.documentElement.scrollWidth"),width)
+        self.assertLess(counts[320],counts[430])
+        self.assertLess(counts[1024],counts[1440])
+        p.context.route(docs,lambda route:route.fulfill(content_type="text/html",body="<title>Документ</title>"))
+        original=p.url
+        with p.expect_popup() as opened:
+            p.locator(".header-secondary .quote-link").click()
+        expect(opened.value).to_have_url(docs)
+        self.assertIsNone(opened.value.evaluate("window.opener"))
+        expect(p).to_have_url(original)
+
+    def test_brand_motion_preferences(self):
+        p=self.new_page(reduced_motion="no-preference",viewport={"width":1440,"height":850})
+        p.goto(self.base)
+        p.bring_to_front()
+        art=p.locator(".rama-brand")
+        nav=p.locator("#home").bounding_box()
+        art.hover()
+        p.wait_for_function("document.querySelector('.rama-title').getAnimations().some(a=>a.effect.getTiming().iterations===Infinity)")
+        self.assertEqual(art.evaluate("b=>b.getAnimations({subtree:true}).filter(a=>a.effect.getTiming().iterations===Infinity).length"),4)
+        self.assertEqual(p.locator(".rama-art").evaluate("b=>getComputedStyle(b).transform"),"none")
+        self.assertEqual(p.locator("#home").bounding_box(),nav)
+        p.locator("#home").hover()
+        p.wait_for_function("!document.querySelector('.rama-brand').getAnimations({subtree:true}).length")
+        p.emulate_media(reduced_motion="reduce")
+        art.hover()
+        self.assertEqual(art.evaluate("b=>b.getAnimations({subtree:true}).length"),0)
+
+    def test_mobile_bottom_bar_and_statistics(self):
+        p=self.new_page(viewport={"width":320,"height":740},has_touch=True,is_mobile=True)
+        p.goto(self.base)
+        bar=p.locator(".bottom-bar")
+        for theme in ("dark","light"):
+            p.evaluate("v=>document.body.classList.toggle('light',v==='light')",theme)
+            expect(bar).to_have_css("opacity","1")
+            bg=bar.evaluate("b=>getComputedStyle(b).backgroundColor")
+            self.assertIn("247, 245, 237" if theme=="light" else "17, 27, 30",bg)
+            stat=p.locator("#stats .stat").nth(1)
+            number=stat.locator("strong").bounding_box()
+            label=stat.locator("span").bounding_box()
+            self.assertLessEqual(number["y"]+number["height"],label["y"])
+            self.assertLessEqual(label["height"],20)
+        p.locator("#mobileSearch").tap()
+        p.evaluate("""()=>{Object.defineProperty(visualViewport,'height',{value:400,configurable:true});
+          visualViewport.dispatchEvent(new Event('resize'))}""")
+        expect(bar).to_be_hidden()
+        p.evaluate("""()=>{delete visualViewport.height;visualViewport.dispatchEvent(new Event('resize'))}""")
+        expect(bar).to_be_visible()
+        p.evaluate("window.scrollTo(0,document.documentElement.scrollHeight)")
+        footer=p.locator("footer a").last.bounding_box()
+        self.assertLessEqual(footer["y"]+footer["height"],bar.bounding_box()["y"]+1)
 
     def test_watch_favorite_tracks_selected_record(self):
         p=self.new_page(viewport={"width":390,"height":844},is_mobile=True,has_touch=True)

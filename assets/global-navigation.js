@@ -57,3 +57,49 @@
     }).observe(menu.closest('header'));
   }
 })();
+
+// Animate only the masked leaves, upper rays and lettering, over the original still artwork.
+(() => {
+  const brand=document.querySelector('.rama-brand');
+  const motion=matchMedia('(hover:hover) and (pointer:fine) and (prefers-reduced-motion:no-preference)');
+  const layers=[
+    ['.leaves-left','transform','rotate(0deg)','rotate(1.8deg)',6200],
+    ['.leaves-lower','transform','rotate(0deg)','rotate(-1.6deg)',7400],
+    ['.crown-rays','opacity','0','0.52',6800],
+    ['.rama-title','transform','translateY(0px)','translateY(-1.5px)',7200]
+  ].map(([selector,property,rest,peak,duration])=>({el:brand.querySelector(selector),property,rest,peak,duration}));
+  let active=false;
+  function update(hovered) {
+    const run=hovered && motion.matches && !document.hidden && document.hasFocus();
+    if (active===run) {
+      if (!motion.matches || document.hidden) for (const layer of layers) layer.animation?.cancel();
+      return;
+    }
+    active=run;
+    for (const layer of layers) {
+      const {el,property,rest,peak,duration}=layer;
+      const current=getComputedStyle(el)[property];
+      layer.animation?.cancel();
+      if (run) {
+        // Scale motion up from the current position when re-entering during a return.
+        const intro=el.animate([{[property]:current},{[property]:rest}],{duration:220,easing:'ease-out'});
+        layer.animation=intro;
+        intro.onfinish=()=>{
+          if (layer.animation===intro && active)
+            layer.animation=el.animate([{[property]:rest,easing:'ease-in-out'},{[property]:peak,easing:'ease-in-out'},{[property]:rest}],
+              {duration,iterations:Infinity});
+        };
+      } else if (motion.matches && !document.hidden) {
+        layer.animation=el.animate([{[property]:current},{[property]:rest}],{duration:320,easing:'ease-out'});
+      }
+    }
+  }
+  if (!brand.animate) return;
+  brand.addEventListener('pointerenter',()=>update(true));
+  brand.addEventListener('pointerleave',()=>update(false));
+  const resume=()=>update(brand.matches(':hover'));
+  motion.addEventListener('change',resume);
+  document.addEventListener('visibilitychange',resume);
+  window.addEventListener('blur',()=>update(false));
+  window.addEventListener('focus',resume);
+})();

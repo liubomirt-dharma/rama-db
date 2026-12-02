@@ -59,3 +59,15 @@ jobs:
       - name: "Pages ${{ steps.pages.outputs.source }} · artifact run ${{ steps.pages.outputs.run }} · ${{ steps.probe.outputs.archive_files }} SEO files · ${{ steps.probe.outputs.checked }} live canonical pages"
         if: ${{ !cancelled() }}
         run: test -s "$RUNNER_TEMP/publication/artifact.tar"
+
+      - name: Check anonymous access to the linked Google document
+        id: quotes
+        run: |
+          base='https://docs.google.com/document/d/1vngO7l3ncHoQoQ11piaPDWIt6X3z3jQE9A6Z3QSBgzc/'
+          page=$(curl -sSL --max-time 30 -o /dev/null -w '%{http_code}' "$base")
+          export=$(curl -sSL --max-time 30 -o /dev/null -w '%{http_code} %{content_type} %{size_download}' "${base}export?format=txt")
+          echo "result=page $page · text export $export" >> "$GITHUB_OUTPUT"
+      - name: "Google Docs guest GET · ${{ steps.quotes.outputs.result }}"
+        env:
+          RESULT: ${{ steps.quotes.outputs.result }}
+        run: echo "Anonymous responses · $RESULT" >> "$GITHUB_STEP_SUMMARY"

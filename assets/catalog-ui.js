@@ -962,6 +962,36 @@ if (storedNav) {
   for (const id of storedNav.expanded) expandedVideos.add(id);
   for (const id of storedNav.closed || []) closedGroups.add(id);
 }
+// Measure a priority prefix with the final directory button reserved on every trial.
+(() => {
+  const quick=$('quick'), all=$('allTopics'), links=[...quick.querySelectorAll('[data-shortcut]')];
+  function fit() {
+    if (!quick.clientWidth) return;
+    for (const link of links) link.hidden=false;
+    const style=getComputedStyle(quick), gap=parseFloat(style.columnGap), limit=Number(style.getPropertyValue('--shortcut-rows'));
+    const width=quick.getBoundingClientRect().width, lastWidth=all.getBoundingClientRect().width;
+    const widths=links.map(link=>link.getBoundingClientRect().width);
+    let row=1, used=0;
+    for (let i=0;i<links.length;i++) {
+      const next=widths[i];
+      if (used && used+gap+next>width) {row++; used=0}
+      used+=next+(used ? gap : 0);
+      if (row>limit || (row===limit && used+gap+lastWidth>width)) {
+        for (const link of links.slice(i)) link.hidden=true;
+        break;
+      }
+    }
+  }
+  let previous='';
+  const observer=new ResizeObserver(()=>{
+    const size=quick.clientWidth+'|'+all.offsetWidth+'|'+all.offsetHeight+'|'+getComputedStyle(quick).getPropertyValue('--shortcut-rows');
+    if (size!==previous) {previous=size;fit()}
+  });
+  observer.observe(quick);observer.observe(all);
+  document.fonts?.addEventListener('loadingdone',fit);
+  fit();
+})();
+
 stats();categories();panelTop=storedNav?.top || 0;revealTopic(true);render();$('workspace').classList.add('ready');
 if (storedNav) {
   window.scrollTo({top:storedNav.y,behavior:'instant'});
@@ -986,3 +1016,15 @@ if (storedNav) {
     scroller.scrollBy({top:link.getBoundingClientRect().top-entry.offset,behavior:'instant'});
   }),{once:true});
 } else focusRoutedView();
+
+// A keyboard that overlays the layout viewport can otherwise cover the fixed bar.
+if (window.visualViewport) {
+  const bar=document.querySelector('.bottom-bar');
+  const syncKeyboard=()=>{
+    bar.toggleAttribute('data-keyboard',document.activeElement?.matches('input,textarea,[contenteditable="true"]') &&
+      window.visualViewport.scale===1 && innerHeight-window.visualViewport.height>140);
+  };
+  window.visualViewport.addEventListener('resize',syncKeyboard);
+  document.addEventListener('focusin',syncKeyboard);
+  document.addEventListener('focusout',()=>requestAnimationFrame(syncKeyboard));
+}

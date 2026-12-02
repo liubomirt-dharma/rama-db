@@ -156,6 +156,7 @@ class StaticSeo(unittest.TestCase):
             with self.subTest(path=path):
                 doc = Document(ROOT/path) if path=="404.html" else document(path)
                 self.assertTrue({"globalMenuToggle","globalMenuPanel","headerPeople","allVideos","allFragments"} <= doc.ids)
+                self.assertEqual(doc.links.count("https://docs.google.com/document/d/1vngO7l3ncHoQoQ11piaPDWIt6X3z3jQE9A6Z3QSBgzc/"),2 if path else 3)
                 resources = {urljoin(BASE+path,f) for f in doc.files}
                 self.assertIn(BASE+"assets/global-navigation.js", resources)
                 if path:

@@ -104,7 +104,6 @@ body:has(#topicDrawer[open]) {overflow:hidden}
   .hero h1 {font-size:clamp(32px,8vw,46px)}
   .hero-copy>p {font-size:15px; line-height:1.4; margin:8px 0 12px}
   .hero-art {order:-1}
-  .quick [data-shortcut]:nth-child(n+7) {display:none}
   .quick a,.quick button {font-size:13px; padding:4px 9px}
   .hero .quick {gap:4px}
   .stats {grid-template-columns:repeat(2,minmax(0,1fr)); gap:9px; margin:12px 0 16px; padding:10px 0}
@@ -145,7 +144,8 @@ body:has(#topicDrawer[open]) {overflow:hidden}
   html {scroll-padding-bottom:calc(var(--bottom-height,58px) + 10px)}
 }
 @media(max-width:580px) {
-  .stat {display:grid; grid-template-columns:max-content minmax(0,1fr)}
+  .stat {display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:2px}
+  .stat span {max-width:100%;hyphens:auto;overflow-wrap:anywhere}
 }
 
 .share-dialog{box-sizing:border-box;background:var(--surface);color:var(--text);border:1px solid var(--line);border-radius:.8rem;width:min(30rem,92vw);padding:1.2rem}
@@ -175,7 +175,7 @@ footer nav {flex-wrap:wrap;max-width:100%;overflow-wrap:anywhere}
   .workspace {grid-template-columns:minmax(0,1fr);gap:0}
   #topicRail {position:static;border:0;padding:0}
   #topicRail .sidehead {display:none}
-  #topicStrip {display:block;background:var(--bg);border-bottom:1px solid var(--line);padding-inline:max(12px,env(safe-area-inset-left))}
+  #topicStrip {display:flex;align-items:center;justify-content:space-between;gap:8px;background:var(--bg);border-bottom:1px solid var(--line);padding-inline:max(12px,env(safe-area-inset-left))}
   #currentTopic {display:flex;align-items:center;gap:8px;max-width:100%;height:44px;color:var(--gold);font-weight:650}
   #topicLabel {overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   #heading,#search,#peopleTitle {scroll-margin-top:calc(var(--header-height) + 54px)}
@@ -258,3 +258,14 @@ a.stat:hover,a.stat:active {background:var(--hover)}
 }
 #categories > .root-topic.active {color:var(--gold)}
 @media(max-width:1023px) {#categories > .root-topic {font-size:18px}}
+
+.hero .quick {--shortcut-rows:2;flex-wrap:wrap;justify-content:flex-start}
+.quick [hidden] {display:none}
+@media(max-width:1023px) {.hero .quick {--shortcut-rows:3}}
+@supports ((backdrop-filter:blur(10px)) or (-webkit-backdrop-filter:blur(10px))) {
+  .bottom-bar {
+    background:rgb(17 27 30 / 77%);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);
+  }
+  body.light .bottom-bar {background:rgb(247 245 237 / 80%)}
+}
+.bottom-bar[data-keyboard] {visibility:hidden}
