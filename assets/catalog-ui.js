@@ -536,13 +536,15 @@ function paintResults(append=false) {
       : `Найдено: ${last.length.toLocaleString('ru-RU')}${videoResults()?' видео':''}`;
   const start = append ? results.childElementCount : 0;
   const html = rows.slice(start,visible).map(row => eventGroups ? archiveGroupCard(row) : grouped ? groupCard(row) : row.id.startsWith('video:') ? videoCard(row) : card(row)).join('');
-  const query = searchText($('search').value.trim()).replace(/^"(.+)"$/, '$1');
-  const profile = !rows.length && !savedOnly && !category && !section && !source && !person &&
-    publicPeople.find(entry => norm(entry.name) === query);
+  const terms = tokens($('search').value);
+  const profiles = !rows.length && terms.length && !savedOnly && !category && !section && !source && !person
+    ? publicPeople.filter(entry => terms.every(term => norm(entry.name).includes(term))) : [];
   if (append) results.insertAdjacentHTML('beforeend',html);
-  else if (profile) {
-    $('count').textContent = 'Найдена личность';
-    results.innerHTML = `<div class="empty"><a href="#person=${encodeURIComponent(profile.id)}">${safe(profile.name)} · ${profile.videos.size} видео</a></div>`;
+  else if (profiles.length) {
+    $('count').textContent = 'В справочнике: ' + personCount(profiles.length);
+    results.innerHTML = profiles.map(entry =>
+      `<div class="empty"><a href="#person=${encodeURIComponent(entry.id)}">${safe(entry.name)} · ${entry.videos.size} видео</a></div>`
+    ).join('');
   } else results.innerHTML = html || `<div class="empty"><strong>${savedOnly ? 'В избранном пока нет подходящих материалов.' : 'По выбранным условиям ничего не найдено.'}</strong><p>Измените запрос или снимите ограничения.</p><button class="subtle" data-clear-filters>Снять ограничения</button></div>`;
   $('more').hidden = rows.length <= visible;
   observeVideoRows(results);

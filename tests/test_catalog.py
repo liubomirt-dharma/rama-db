@@ -674,6 +674,8 @@ class Catalog(unittest.TestCase):
             p.locator('#quick [href="#cat=gita"]').click()
             expect(p.locator("#fragments")).to_have_attribute("aria-pressed","true")
             p.goto(self.url)
+            p.locator("#search").fill(name.rsplit(" ",1)[0])
+            expect(p.locator(f'#results a[href="#person={pid}"]')).to_be_visible()
             p.locator("#search").fill(name)
             p.locator(f'#results a[href="#person={pid}"]').click()
             expect(p.locator("#heading")).to_have_text(name)
