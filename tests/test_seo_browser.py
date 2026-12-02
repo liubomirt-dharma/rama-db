@@ -274,6 +274,27 @@ class SeoBrowser(unittest.TestCase):
         art.hover()
         self.assertEqual(art.evaluate("b=>b.getAnimations({subtree:true}).length"),0)
 
+    def test_brand_keeps_figure_still(self):
+        from io import BytesIO
+        from PIL import Image, ImageChops
+        p=self.new_page(viewport={"width":1920,"height":850},device_scale_factor=3)
+        p.goto(self.base)
+        p.bring_to_front()
+        art=p.locator(".rama-art")
+        before=Image.open(BytesIO(art.screenshot())).convert("RGB")
+        art.hover()
+        p.wait_for_function("document.querySelector('.crown-rays').getAnimations().some(a=>a.effect.getTiming().iterations===Infinity)")
+        art.evaluate("""b=>{for(const a of b.getAnimations({subtree:true})){
+          a.pause();a.currentTime=a.effect.getTiming().duration/2}}""")
+        after=Image.open(BytesIO(art.screenshot())).convert("RGB")
+        delta=ImageChops.difference(before,after)
+        self.assertIsNotNone(delta.getbbox())
+        regions={"face":(.40,.25,.54,.41),"hands":(.72,.43,.90,.59),"bow":(.76,.09,.91,.41),
+                 "torso":(.26,.43,.55,.73),"arrow":(.54,.43,.82,.50)}
+        for name,box in regions.items():
+            pixels=tuple(round(v*before.size[i%2]) for i,v in enumerate(box))
+            self.assertIsNone(delta.crop(pixels).getbbox(),name)
+
     def test_mobile_bottom_bar_and_statistics(self):
         p=self.new_page(viewport={"width":320,"height":740},has_touch=True,is_mobile=True)
         p.goto(self.base)
