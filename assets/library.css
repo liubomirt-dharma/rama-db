@@ -250,4 +250,18 @@ a.stat:hover,a.stat:active {background:var(--hover)}
   #detail .chapter .external {grid-column:2;grid-row:auto;font-size:13px}
   #detail .chapter .bookmark {grid-column:3;grid-row:1 / span 2}
 }
-@media(max-width:1023px),(max-height:500px) and (pointer:coarse){#indexMenu{display:none}}
+#untimedNotice {margin:4px 0;color:var(--muted);font-size:14px}
+#untimedNotice button {color:var(--gold);min-height:44px}
+.chapter .chapter-name {min-width:0;white-space:normal;overflow-wrap:anywhere}
+.record-info {container-type:inline-size}
+@container (max-width:360px) {
+  .record-content .chapter .bookmark {font-size:0;gap:0;padding:4px}
+}
+.compact-menu-label {display:none}
+@media(max-width:1023px),(max-height:500px) and (pointer:coarse) {
+  .headerinner #home,.headerinner #saved,.compact-menu-label {display:inline-flex}
+  .wide-menu-label {display:none}
+  #indexMenu div {max-height:calc(100dvh - var(--header-height) - 8px);overflow:auto}
+  #indexMenu div .nav-item,#indexMenu div #theme {display:flex;width:100%;justify-content:flex-start;padding-inline:10px;color:var(--text);background:transparent;border:0}
+  #indexMenu div #theme::after {content:"Сменить тему";font:600 14px system-ui;margin-left:8px}
+}

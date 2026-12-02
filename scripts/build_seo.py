@@ -88,7 +88,7 @@ def timestamp(seconds):
 
 
 def fragment_ids(rows):
-    return {row["id"] for row in rows if row["type"] == "fragment"}
+    return {row["id"] for row in rows if row["type"] == "fragment" and isinstance(row["seconds"], int) and row["seconds"] >= 0}
 
 
 def quantity(n, one, few, many):

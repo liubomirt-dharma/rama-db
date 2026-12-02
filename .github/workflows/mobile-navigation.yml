@@ -21,7 +21,7 @@ jobs:
           python-version: '3.12'
       - run: python -m pip install playwright
       - run: python -m playwright install --with-deps webkit
-      - run: python -m unittest -v test_catalog.Catalog.test_mobile_fragment_navigation
+      - run: python -m unittest -v test_catalog.Catalog.test_mobile_fragment_navigation test_catalog.Catalog.test_untimed_collections_and_mixed_navigation test_catalog.Catalog.test_responsive_header_indexes
         env:
           PYTHONPATH: tests
           RAMA_TEST_BROWSER: webkit

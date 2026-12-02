@@ -16,7 +16,11 @@ const byId=new Map();
 const typeName={fragment:'Фрагмент',video:'Полное видео',overview:'Обзор',service:'Служебный фрагмент'};
 const videoText=new Map(db.videos.map(v=>[v.id,norm([v.title,...(v.descriptions||[]),...(v.references||[]).map(r=>r.text),v.date].join(' '))]));
 const index=db.items.map(i=>{const v=vidMap.get(i.video)||{};return {...i,v,titleIndex:norm(i.title),topicIndex:norm(i.title+' '+catNames(i.cats||[])+' '+(i.keywords||[]).join(' ')),videoIndex:videoText.get(i.video)||''}});
-const fragments = index.filter(i=>i.type==='fragment');
+function isTimedFragment(item) {
+  return item.type==='fragment' && Number.isInteger(item.seconds) && item.seconds>=0;
+}
+const fragments = index.filter(isTimedFragment);
+const chapterVideos = new Set(fragments.map(item=>item.video));
 const videoIndex = [...vidMap.values()].map(v => {
   const items = chapters.get(v.id) || [];
   const cats = [...new Set(items.flatMap(i=>i.cats || []))];
@@ -34,7 +38,7 @@ for (const item of db.items) {
   for (const keyword of item.keywords || []) {
     const entry = people.get(keyword);
     if (entry) {
-      if (item.type==='fragment') entry.items.add(item.id);
+      if (isTimedFragment(item)) entry.items.add(item.id);
       entry.videos.add(item.video);
     }
   }
@@ -71,8 +75,9 @@ $('peopleList').addEventListener('click', event => {
 });
 $('directoryCount').textContent = 'Всего: ' + personCount(publicPeople.length);
 const expandedVideos = new Set();
+let onlyVideos=false, untimedCount=0;
 function videoResults() {
-  return !savedOnly && mode === 'videos';
+  return !savedOnly && (mode === 'videos' || onlyVideos);
 }
 function layoutTab() { return videoResults() ? 'videos' : mode }
 $('peopleTotal').textContent=publicPeople.length;
@@ -243,8 +248,26 @@ function branch(row, isSection=false) {
   const key = (isSection?'section:':'cat:') + row.id;
   return `<details data-branch="${safe(key)}" ${openBranches.has(key)?'open':''}><summary>${safe(row.name)} <small></small></summary>${topicButton(row,isSection)}${children.map(child=>branch(child)).join('')}</details>`;
 }
+function matchesCollection(i) {
+  const selectedPerson=people.get(person);
+  return (!source || i.video===source)
+      && (!selectedPerson || (i.id.startsWith('video:') ? selectedPerson.videos.has(i.video) : selectedPerson.items.has(i.id)))
+      && (!category || i.cats?.includes(category)) && (!section || inSection(i,section));
+}
+
+// Composition is independent of the current query, sort order and selected tab.
+function updateComposition() {
+  onlyVideos=false;
+  untimedCount=0;
+  if (directoryOpen || savedOnly || !(category || section || person || source)) return;
+  const videos=videoIndex.filter(matchesCollection);
+  onlyVideos=videos.length>0 && !fragments.some(matchesCollection);
+  if (onlyVideos) mode='items';
+  untimedCount=videos.filter(item=>!chapterVideos.has(item.video)).length;
+}
 let menuShowsVideos;
 function categories() {
+  updateComposition();
   if (!$('categories').childElementCount) {
     $('categories').innerHTML = db.sections.map(row=>branch(row,true)).join('');
   }
@@ -257,10 +280,13 @@ function categories() {
       const cat=button.dataset.cat;
       const count=(cat ? categoryTotals.get(cat) : sectionTotals.get(button.dataset.sectionSelect)) || 0;
       if (!cat) button.querySelector('span').textContent=videos ? 'Все видео раздела' : 'Все видеофрагменты раздела';
-      button.querySelector('small').textContent=count;
-      button.querySelector('small').setAttribute('aria-label',(videos ? 'Видео: ' : 'Видеофрагментов: ')+count);
+      const fullCount=cat ? videoCounts.get(cat) : videoSectionCounts.get(button.dataset.sectionSelect);
+      const timedCount=cat ? counts.get(cat) : sectionCounts.get(button.dataset.sectionSelect);
+      const label=!timedCount && fullCount ? fullCount+' видео' : count;
+      button.querySelector('small').textContent=label;
+      button.querySelector('small').setAttribute('aria-label',!timedCount && fullCount ? label : (videos ? 'Видео: ' : 'Видеофрагментов: ')+count);
       const summary=button.previousElementSibling;
-      if (summary?.matches('summary')) summary.querySelector('small').textContent=count;
+      if (summary?.matches('summary')) summary.querySelector('small').textContent=label;
     }
   }
   const chain = [];
@@ -355,7 +381,7 @@ function keywordButton(item,k) {
 const favoriteButton = RamaFavorites.button;
 function videoCard(item) {
   const id = safe(item.id), video = item.v;
-  const records = (chapters.get(video.id) || []).filter(row => row.type === 'fragment');
+  const records = (chapters.get(video.id) || []).filter(isTimedFragment);
   return `<article class="result video-record">
     <h3><a href="video/${encodeURIComponent(video.id)}/">${hl(video.title)}</a></h3>
     ${views[layoutTab()] === 'text' ? '' : `<button class="thumb-link" data-open="${id}" aria-label="Смотреть полное видео">${thumbnail(video.id)}</button>`}
@@ -364,7 +390,7 @@ function videoCard(item) {
     ${youtubeLink(video.id)}
     ${favoriteButton(item.id)}</div>
     <details class="record-info" data-record="${safe(video.id)}" ${expandedVideos.has(video.id)?'open':''}>
-    <summary>О выпуске и тайм-коды</summary></details></article>`;
+    <summary>${records.length?'О выпуске и тайм-коды':'О выпуске'}</summary></details></article>`;
 }
 function recordQuantity(rows) {
   return rows.every(row=>row.type==='fragment')
@@ -386,7 +412,7 @@ function recordContent(id) {
     ${(video.descriptions||[]).map(d=>`<p>${hl(d)}</p>`).join('')}
     ${cats.size ? '<h4>Темы</h4><div class="tags">'+[...cats].map(c=>`<button data-cat="${safe(c)}">${safe(catMap.get(c)?.name)}</button>`).join('')+'</div>' : ''}
     ${words.size ? '<h4>Ключевые слова</h4><div class="tags">'+[...words].map(k=>`<button data-query="${safe(k)}">${hl(k)}</button>`).join('')+'</div>' : ''}
-    ${items.length ? '<h4>Записи выпуска</h4>'+items.map(i=>`<div class="chapter">${chapterLinks(i)}${favoriteButton(i.id)}</div>`).join('') : ''}
+    ${chapterVideos.has(id) ? '<h4>Записи выпуска</h4>'+items.map(i=>`<div class="chapter">${chapterLinks(i)}${favoriteButton(i.id)}</div>`).join('') : ''}
     ${links.length ? '<h4>Дополнительные источники</h4>'+links.map(r=>`<p><a target="_blank" rel="noopener noreferrer" href="${safe(linkURL(r.url))}">${safe(r.text||r.url)} ↗</a></p>`).join('') : ''}
     ${collapseControl}
   </div>`;
@@ -506,17 +532,11 @@ function paintResults(append=false) {
     ? `Найдено: ${recordQuantity(last)} · ${rows.length} видео`
     : !savedOnly && !videoResults()
       ? `Найдено: ${recordQuantity(last)} · ${new Set(last.map(item=>item.video)).size} видео`
-      : `Найдено: ${last.length.toLocaleString('ru-RU')}`;
+      : `Найдено: ${last.length.toLocaleString('ru-RU')}${videoResults()?' видео':''}`;
   const start = append ? results.childElementCount : 0;
   const html = rows.slice(start,visible).map(row => eventGroups ? archiveGroupCard(row) : grouped ? groupCard(row) : row.id.startsWith('video:') ? videoCard(row) : card(row)).join('');
-  const relatedVideos = category ? videoCounts.get(category) : section ? videoSectionCounts.get(section) :
-    person ? people.get(person)?.videos.size : 0;
-  const noChapters = !savedOnly && !videoResults() && !$('search').value && relatedVideos &&
-    (category ? !counts.get(category) : section ? !sectionCounts.get(section) : !people.get(person)?.items.size);
   if (append) results.insertAdjacentHTML('beforeend',html);
-  else results.innerHTML = html || (noChapters
-    ? `<div class="empty"><strong>Для этой подборки отдельные видеофрагменты не размечены.</strong><p><button class="subtle" data-related-videos>Показать видео (${relatedVideos})</button></p></div>`
-    : `<div class="empty"><strong>${savedOnly ? 'В избранном пока нет подходящих материалов.' : 'По выбранным условиям ничего не найдено.'}</strong><p>Измените запрос или снимите ограничения.</p><button class="subtle" data-clear-filters>Снять ограничения</button></div>`);
+  else results.innerHTML = html || `<div class="empty"><strong>${savedOnly ? 'В избранном пока нет подходящих материалов.' : 'По выбранным условиям ничего не найдено.'}</strong><p>Измените запрос или снимите ограничения.</p><button class="subtle" data-clear-filters>Снять ограничения</button></div>`;
   $('more').hidden = rows.length <= visible;
   observeVideoRows(results);
 }
@@ -533,7 +553,6 @@ $('groupBy').onchange = e => {
   paintResults();
 };
 $('results').addEventListener('click', event => {
-  if (event.target.closest('[data-related-videos]')) { selectTab('videos'); jumpResults(); return }
   const button = event.target.closest('.collapse-record');
   if (!button) return;
   const details = button.closest('details');
@@ -639,23 +658,17 @@ function render(navigate=false){
     return;
   }
   $('peopleNav').removeAttribute('aria-current');
-  const selectedPerson=people.get(person);
   const ts=tokens($('search').value),sort=$('sort').value;
   const full = videoResults();
   let pool = full ? videoIndex : fragments;
   if (savedOnly) pool = [...index,...videoIndex].filter(i=>RamaFavorites.ids.has(i.id));
-  function matches(i) {
-    return (!source || i.video===source)
-      && (!selectedPerson || (i.id.startsWith('video:') ? selectedPerson.videos.has(i.video) : selectedPerson.items.has(i.id)))
-      && (!category || i.cats?.includes(category)) && (!section || inSection(i,section));
-  }
-  let list = pool.filter(matches)
+  let list = pool.filter(matchesCollection)
     .map(i=>({i,s:score(i,ts)})).filter(row=>row.s>=0);
   let sortedByEvent=false;
   if (archive.enabled) {
     if (full) {
       const selected = new Map(list.map(row=>[row.i.video,row]));
-      const rows = archive.filter(index.filter(i=>selected.has(i.video) && matches(i)).map(i=>({i})),true);
+      const rows = archive.filter(index.filter(i=>selected.has(i.video) && matchesCollection(i)).map(i=>({i})),true);
       const eventOrder = archive.sortRows(rows,sort);
       const allowed = new Set(rows.map(row=>row.i.video));
       list = [...allowed].map(id=>selected.get(id));
@@ -674,6 +687,12 @@ function render(navigate=false){
     $(id).setAttribute('aria-pressed',String(active));
   }
   $('kind').value=full?'video':'fragment';
+  $('fragments').hidden=onlyVideos;
+  $('kind').hidden=onlyVideos;
+  $('scope').hidden=onlyVideos;
+  const mixed=!full && !savedOnly && untimedCount>0 && !ts.length && !(archive.enabled && archive.chips().length);
+  $('untimedNotice').hidden=!mixed;
+  if (mixed) $('untimedNumber').textContent=untimedCount+' видео без тайм-кодов.';
   $('kind').disabled=savedOnly;
   $('scope').disabled=full;
   $('savedCount').textContent=RamaFavorites.ids.size?'('+RamaFavorites.ids.size+')':'';
@@ -826,6 +845,7 @@ $('topicPath').onclick=e=>{
   const params=new URLSearchParams(link.hash.slice(1));
   selectTopic(params.get('cat') || '',params.get('section') || '');
 };
+$('showCollectionVideos').onclick=()=>{selectTab('videos');jumpResults();$('heading').focus({preventScroll:true})};
 $('currentTopic').onclick=e=>openTopics(e.currentTarget);
 $('drawerClose').onclick=closeTopics;
 $('drawerReset').onclick=()=>{reset();jumpResults()};
@@ -861,6 +881,20 @@ new ResizeObserver(([entry])=>{
 new ResizeObserver(([entry])=>{
   document.documentElement.style.setProperty('--bottom-height',entry.target.offsetHeight+'px');
 }).observe(document.querySelector('.bottom-bar'));
+const indexMenu = $('indexMenu');
+const menuPanel=indexMenu.querySelector('div');
+function arrangeHeader() {
+  indexMenu.open=false;
+  if (mq.matches) {
+    menuPanel.prepend($('allVideos'));
+    menuPanel.append($('saved'),$('theme'));
+  } else {
+    $('allFragments').before($('allVideos'));
+    indexMenu.after($('saved'),$('theme'));
+  }
+}
+arrangeHeader();
+mq.addEventListener('change',arrangeHeader);
 if (storedNav) {
   limit = storedNav.limit;
   for (const id of storedNav.expanded) expandedVideos.add(id);
@@ -886,9 +920,11 @@ if (storedNav) {
   }),{once:true});
 } else focusRoutedView();
 
-const indexMenu = $('indexMenu');
 document.addEventListener('click', event => {
-  if (!indexMenu.contains(event.target)) indexMenu.open = false;
+  if (menuPanel.contains(event.target) && event.target.closest('a,button')) {
+    if (menuPanel.contains(document.activeElement)) indexMenu.querySelector('summary').focus();
+    indexMenu.open=false;
+  } else if (!indexMenu.contains(event.target)) indexMenu.open=false;
 });
 indexMenu.addEventListener('focusout', event => {
   if (!indexMenu.contains(event.relatedTarget)) indexMenu.open = false;
