@@ -111,6 +111,11 @@ def measure(page, move, route, out, index, observe):
         for k in ("upper","lower"):
             assert max(f[k] for f in frames)>=1,(route,k,frames)
         assert all(b<=a+.3 for a,b in zip(release,release[1:])) and abs(release[-1])<.1,release
+        try:
+            page.wait_for_function("!document.querySelector('.rama-brand').getAnimations({subtree:true}).length",timeout=2200)
+        except Exception as exc:
+            info=brand.evaluate("b=>[b.matches(':hover'),{...b.dataset},document.elementFromPoint(550,18)?.outerHTML.slice(0,100)]")
+            raise AssertionError((route,release,info,layers(page))) from exc
         restored=differences(rest,frame(),areas)
         assert not any(restored.values()),(route,restored,layers(page))
     return {"frames":frames,"release":release,"geometry":snapshot(page)}

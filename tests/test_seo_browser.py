@@ -262,7 +262,9 @@ class SeoBrowser(unittest.TestCase):
         for theme in ("dark","light"):
             p=self.new_page()
             p.add_init_script(f"localStorage.setItem('rama-theme','{theme}')")
+            p.add_init_script("localStorage.setItem('rama-favorites',JSON.stringify(['video:Mu3WB5fEOSk']))")
             compare(p,self.base)
+            expect(p.locator("#savedCount")).to_have_text("(1)")
             p.close()
 
     def test_motion_diagnostics_and_restore(self):

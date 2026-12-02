@@ -227,7 +227,7 @@ def build(out, fetch=False):
                       '<nav class="index-end" aria-label="Перейти к подборке">'+link(parent_index,"← К указателю")+back+'</nav>')
         controls = f'<script defer src="{PATH}assets/index-filters.js"></script>' if 'data-index-controls' in body else ""
         sharing = f'<script defer src="{PATH}assets/share.js"></script>' if 'data-share-url' in body else ""
-        stars = f'<script defer src="{PATH}assets/favorites.js"></script>' if watch_video or 'data-favorite-slot' in body else ''
+        stars = f'<script defer src="{PATH}assets/favorites.js"></script>'
         watch_styles = f'<link rel="stylesheet" href="{PATH}assets/watch.css">' if watch_video else ""
         page_header = header
         if path in ("videos/", "topics/"):

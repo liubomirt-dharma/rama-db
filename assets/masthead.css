@@ -187,13 +187,13 @@ header:has(.rama-brand) {
   .rama-brand .leaves-left {animation:var(--upper,none) 4.4s ease-in-out infinite}
   .rama-brand .leaves-lower {animation:var(--lower,none) 5.2s ease-in-out infinite}
   .rama-brand .crown-rays {animation:var(--light-cycle,none) 4.8s ease-in-out infinite}
-  .rama-brand .rama-title {animation:var(--lettering,none) 4.6s ease-in-out infinite}
+  .rama-brand .rama-title {will-change:transform;animation:var(--lettering,none) 4.6s ease-in-out infinite}
   .rama-brand[data-cycle] {--upper:rama-upper;--lower:rama-lower;--light-cycle:rama-light;--lettering:rama-lettering}
   .rama-brand[data-returning] {--rama-amplitude:0}
   .rama-brand[data-returning] :is(i,.rama-title) {animation-play-state:paused}
 }
 @media (prefers-reduced-motion:no-preference) and (any-hover:hover) and (any-pointer:fine) {
-  .rama-brand:hover:not([data-touch],[data-inhibit]) {
+  .rama-brand:hover:not([data-touch],[data-inhibit],[data-outside]) {
     --upper:rama-upper;--lower:rama-lower;--light-cycle:rama-light;--lettering:rama-lettering
   }
 }
