@@ -180,7 +180,7 @@ def build(out, fetch=False):
         bing = ROOT / "BingSiteAuth.xml"
         if bing.is_file():
             shutil.copy2(bing, out / bing.name)
-    (out / "assets/masthead.css").write_text(masthead)
+    (out / "assets/masthead.css").write_bytes(masthead.encode("utf-8"))
     thumbs = out / "assets" / "video-covers"
     if fetch:
         thumbs.mkdir(exist_ok=True)
