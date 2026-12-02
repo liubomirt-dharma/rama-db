@@ -777,10 +777,11 @@ function openItem(id,opener=document.activeElement) {
   const timed=records.filter(c=>c.seconds!=null).sort((a,b)=>a.seconds-b.seconds);
   const refs=(video.references || []).filter(r=>linkURL(r.url));
   const start=item.seconds == null ? '' : '?start='+Number(item.seconds);
+  const showItemTitle=item.seconds!=null || item.title!==video.title;
   const words=(item.keywords || []).map(k=>archive.enabled ? keywordButton(item,k) : `<button data-query="${safe(k)}">${safe(k)}</button>`);
-  $('detailContent').innerHTML=`<h2 id="${item.seconds==null ? 'detailTitle' : 'detailEpisodeTitle'}" tabindex="-1">${safe(video.title)}</h2>
+  $('detailContent').innerHTML=`<h2 id="${showItemTitle ? 'detailEpisodeTitle' : 'detailTitle'}" tabindex="-1">${safe(video.title)}</h2>
     <iframe title="Видео YouTube" src="https://www.youtube-nocookie.com/embed/${encodeURIComponent(item.video)}${start}" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen></iframe>
-    ${item.seconds!=null ? `<p id="detailTitle" class="watch-chapter-title">${safe(item.title)}</p>` : ''}
+    ${showItemTitle ? `<h3 id="detailTitle" class="watch-chapter-title">${safe(item.title)}</h3>` : ''}
     <div class="watch-controls"><span class="meta">${safe(video.date || 'Дата не указана')}</span><div class="watch-buttons">
     <a class="primary" href="${safe(yt(item.video,item.seconds))}" target="_blank" rel="noopener noreferrer">Открыть на YouTube ↗</a>
     <button class="subtle" data-share-url="${safe(videoSharePath(item))}" data-share-title="${safe(item.title)}">Поделиться</button></div></div>
