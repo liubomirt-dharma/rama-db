@@ -140,9 +140,17 @@ def get_thumbnail(job):
 def build(out, fetch=False):
     source = (ROOT / "index.html").read_text()
     # Both the branch-based site and deployment artifact use the same asset revisions.
+    assets = ROOT / "assets"
+    def version_image(match):
+        name = match[1]
+        digest = sha256((assets / name).read_bytes()).hexdigest()[:12]
+        return f'url("{name}?v={digest}")'
+    masthead = re.sub(r'url\("(rama-[a-z-]+\.webp)(?:\?v=[0-9a-f]+)?"\)',
+                      version_image, (assets / "masthead.css").read_text())
     versions = {}
-    for name in ("masthead.css", "global-navigation.js"):
-        digest = sha256((ROOT / "assets" / name).read_bytes()).hexdigest()[:12]
+    for name in ("masthead.css", "global-navigation.js", "seo.css"):
+        content = masthead.encode() if name=="masthead.css" else (assets / name).read_bytes()
+        digest = sha256(content).hexdigest()[:12]
         versions[name] = f"assets/{name}?v={digest}"
         source = re.sub(r"assets/" + re.escape(name) + r'(?:\?v=[a-f0-9]+)?(?=")', versions[name], source)
     header = source.split("<!-- global-header -->", 1)[1].split("<!-- /global-header -->", 1)[0]
@@ -172,6 +180,7 @@ def build(out, fetch=False):
         bing = ROOT / "BingSiteAuth.xml"
         if bing.is_file():
             shutil.copy2(bing, out / bing.name)
+    (out / "assets/masthead.css").write_text(masthead)
     thumbs = out / "assets" / "video-covers"
     if fetch:
         thumbs.mkdir(exist_ok=True)
@@ -226,7 +235,7 @@ def build(out, fetch=False):
         html = f"""<!doctype html>
 <html lang="ru" class="seo"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 {meta}
-<link rel="stylesheet" href="{PATH}assets/seo.css"><link rel="stylesheet" href="{PATH}{versions["masthead.css"]}">
+<link rel="stylesheet" href="{PATH}{versions["seo.css"]}"><link rel="stylesheet" href="{PATH}{versions["masthead.css"]}">
 {watch_styles}<script>try{{document.documentElement.classList.toggle('light',localStorage.getItem('rama-theme')==='light')}}catch{{}}</script>
 <script defer src="{PATH}{versions["global-navigation.js"]}"></script>{sharing}{stars}{controls}</head><body class="seo-page" id="top">{MARK}
 <header class="index-header">{page_header}</header>

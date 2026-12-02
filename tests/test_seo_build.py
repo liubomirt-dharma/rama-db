@@ -18,7 +18,8 @@ class BuildUpdates(unittest.TestCase):
             out = root / "site"
             (root / "assets/video-covers").mkdir(parents=True)
             shutil.copy(seo.ROOT / "index.html",root/"index.html")
-            for asset in ("masthead.css", "global-navigation.js"):
+            for asset in ("masthead.css", "global-navigation.js", "seo.css", "rama-archer.webp", "rama-rays.webp",
+                          "rama-leaves-backdrop.webp", "rama-leaves-upper.webp", "rama-leaves-lower.webp"):
                 shutil.copy(seo.ROOT/"assets"/asset, root/"assets"/asset)
             vid = "sampleVideo"
             data = {

@@ -53,9 +53,9 @@ def build():
             r, g, b = original.getpixel((x, y))
             if tips.getpixel((x, y)):
                 light.putpixel((x, y), max(0, min(255, 2*(r-b))))
-    glow = Image.new("RGBA", original.size, (255, 225, 139))
+    glow = Image.new("RGBA", original.size, (255, 238, 160))
     aura = ImageChops.add(light.filter(ImageFilter.GaussianBlur(2)),
-                                 light.filter(ImageFilter.GaussianBlur(7)), scale=1.15)
+                                 light.filter(ImageFilter.GaussianBlur(8)), scale=.92)
     # Fade the light out before the crown band and forehead.
     for y in range(80, original.height):
         opacity = max(0, (92-y)/12)
