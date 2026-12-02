@@ -6,6 +6,9 @@ on:
       - 'assets/catalog-ui.js'
       - 'assets/library.css'
       - 'assets/masthead.css'
+      - 'assets/global-navigation.js'
+      - 'scripts/build_seo.py'
+      - 'tests/test_seo_browser.py'
       - 'tests/test_catalog.py'
       - '.github/workflows/mobile-navigation.yml'
 permissions:
@@ -26,6 +29,8 @@ jobs:
         run: |
           report="$RUNNER_TEMP/mobile-navigation.txt"
           if ! python -m unittest -v \
+            test_seo_browser.SeoBrowser.test_global_navigation_on_public_pages \
+            test_catalog.Catalog.test_header_composition_and_people \
             test_catalog.Catalog.test_sticky_navigation_seam \
             test_catalog.Catalog.test_full_video_people_and_search \
             test_catalog.Catalog.test_mobile_fragment_navigation \

@@ -58,6 +58,8 @@ class Catalog(unittest.TestCase):
         item = page.locator(selector)
         if not item.is_visible():
             page.locator("#indexMenu summary").click()
+            if selector == "#theme":
+                return page.locator("#indexMenu [data-theme]")
         return item
 
     def count(self):
@@ -375,7 +377,7 @@ class Catalog(unittest.TestCase):
     def test_people_directory(self):
         p = self.page
         entry = p.locator("aside #categoryPanel").get_by_role("link", name="Личности", exact=True)
-        self.assertEqual(p.locator("header").get_by_role("link", name="Личности").count(), 0)
+        expect(p.locator("header").get_by_role("link",name="Личности",exact=True)).to_be_visible()
         entry.click()
         p.locator("#peopleDirectory").wait_for()
         p.go_back()
@@ -679,6 +681,33 @@ class Catalog(unittest.TestCase):
             p.locator("#search").fill(name)
             p.locator(f'#results a[href="#person={pid}"]').click()
             expect(p.locator("#heading")).to_have_text(name)
+
+    def test_header_composition_and_people(self):
+        p = self.page
+        for width in (320,360,375,390,430,768,1024,1280,1440,1920,2560):
+            with self.subTest(width=width):
+                p.set_viewport_size({"width":width,"height":820})
+                p.goto(self.url+"#cat=gita")
+                brand=p.locator(".rama-brand").bounding_box()
+                self.assertEqual(brand["x"],0)
+                primary=[p.locator("#"+key).bounding_box() for key in ("home","allVideos","allFragments")]
+                self.assertTrue(all(b["height"]>=44 for b in primary))
+                self.assertEqual(len({b["y"] for b in primary}),1)
+                if width < 1024:
+                    toggle=p.locator("#globalMenuToggle")
+                    box=toggle.bounding_box()
+                    self.assertLessEqual(width-box["x"]-box["width"],8)
+                    self.assertGreaterEqual(box["x"],brand["x"]+brand["width"])
+                    if width<720:
+                        self.assertGreaterEqual(primary[0]["y"],brand["y"]+brand["height"])
+                    toggle.click()
+                    p.locator("#globalMenuPanel [data-directory]").click()
+                    expect(toggle).to_have_attribute("aria-expanded","false")
+                else:
+                    p.locator("#headerPeople").click()
+                expect(p.locator("#directoryCount")).to_contain_text("147")
+                p.locator("[data-close-directory]").first.click()
+                expect(p.locator("#heading")).to_have_text("Бхагавад-гита")
 
     def test_sticky_navigation_seam(self):
         p = self.page
@@ -1148,7 +1177,7 @@ class Catalog(unittest.TestCase):
             for href in ("videos/","topics/"):
                 expect(p.locator(f'#indexMenu a[href="{href}"]')).to_be_in_viewport()
             self.assertEqual(p.evaluate("document.documentElement.scrollWidth"),width)
-            p.locator("#theme").tap()
+            p.locator("#indexMenu [data-theme]").tap()
             self.assertFalse(p.locator("#indexMenu").evaluate("menu=>menu.open"))
 
     def test_filters_and_storage(self):
@@ -1214,7 +1243,7 @@ class Catalog(unittest.TestCase):
             brand = p.get_by_role("link", name="Центр изучения варнашрамы «Рама» · Библиотека видео")
             expect(brand).to_be_visible()
             self.assertEqual(brand.get_attribute("href"), "./")
-            self.assertAlmostEqual(brand.bounding_box()["x"], p.locator(".hero").bounding_box()["x"], delta=1)
+            self.assertEqual(brand.bounding_box()["x"], 0)
             title = brand.locator(".rama-title").bounding_box()
             self.assertLessEqual(title["y"] + title["height"], brand.bounding_box()["y"] + brand.bounding_box()["height"])
             if width <= 850:

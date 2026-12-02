@@ -138,8 +138,9 @@ def get_thumbnail(job):
 
 def build(out, fetch=False):
     source = (ROOT / "index.html").read_text()
-    brand = source.split("<!-- site-brand -->", 1)[1].split("<!-- /site-brand -->", 1)[0]
-    brand = brand.replace('href="./"', f'href="{PATH}"')
+    header = source.split("<!-- global-header -->", 1)[1].split("<!-- /global-header -->", 1)[0]
+    # Static pages live at different depths. Their catalog routes return to the project root.
+    header = re.sub(r'href="([^"]*)"', lambda m: 'href="'+PATH+('' if m[1]=='./' else m[1])+'"', header)
     db = json.loads(DATA.fullmatch((ROOT / "assets/catalog.js").read_text())[1])
     videos = {v["id"]: v for v in db["videos"]}
     cats = {c["id"]: c for c in db["categories"] if c["active"]}
@@ -207,8 +208,8 @@ def build(out, fetch=False):
 {meta}
 <link rel="stylesheet" href="{PATH}assets/seo.css"><link rel="stylesheet" href="{PATH}assets/masthead.css">
 <script>try{{document.documentElement.classList.toggle('light',localStorage.getItem('rama-theme')==='light')}}catch{{}}</script>
-{sharing}{stars}{controls}</head><body class="seo-page" id="top">{MARK}
-<header class="index-header">{brand}<nav aria-label="Указатели">{link("videos/","По датам")}{link("topics/","По темам")}</nav></header>
+<script defer src="{PATH}assets/global-navigation.js"></script>{sharing}{stars}{controls}</head><body class="seo-page" id="top">{MARK}
+<header class="index-header">{header}</header>
 <main><div class="index-path"><nav aria-label="Путь к странице">{nav}</nav>{back}</div><h1>{escape(heading)}</h1>{body}{bottom}</main>
 <footer>{link("videos/", "Хронологический указатель")}{link("topics/", "Тематический указатель")}</footer></body></html>"""
         if index:
