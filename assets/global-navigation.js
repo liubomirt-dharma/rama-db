@@ -29,6 +29,22 @@
       watchDeparture=null;
     }
   });
+  // The same viewport can fit different font metrics. Only use one row of links
+  // when the labels actually fit between the brand and the right edge.
+  const nav=menu.parentElement;
+  const labels=[...nav.querySelectorAll(':scope > .nav-item,.header-secondary .nav-item')];
+  const wide=matchMedia('(min-width:1400px)');
+  function fitHeader() {
+    const gap=parseFloat(getComputedStyle(nav).columnGap);
+    const width=labels.reduce((sum,link)=>sum+link.scrollWidth,0)+gap*(labels.length-1);
+    nav.classList.toggle('wide-row',wide.matches && width+8<=nav.clientWidth);
+  }
+  const headerObserver=new ResizeObserver(fitHeader);
+  headerObserver.observe(nav);
+  for (const link of labels) headerObserver.observe(link);
+  wide.addEventListener('change',fitHeader);
+  document.fonts?.addEventListener('loadingdone',fitHeader);
+  fitHeader();
   const expanded=()=>toggle.setAttribute('aria-expanded',String(menu.open));
   expanded();
   menu.addEventListener('toggle',expanded);

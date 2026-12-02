@@ -134,7 +134,8 @@ header:has(.rama-brand) {
 @media(min-width:1024px) {
   .headerinner nav {flex:1;min-width:0;flex-wrap:wrap;gap:0 clamp(3px,.5vw,10px)}
   .header-secondary {flex:0 0 100%;display:flex;align-items:center;justify-content:flex-end;gap:clamp(4px,.8vw,16px)}
-  .header-secondary .quote-link {max-width:24em;text-align:center}
+  .header-secondary .quote-link {max-width:100%;text-align:center}
+  .header-secondary .nav-item {min-width:0;white-space:normal;text-align:center}
   .headerinner {padding-block-end:3px}
 }
 @media (min-width:1024px) and (max-width:1250px) {
@@ -158,13 +159,13 @@ header:has(.rama-brand) {
 }
 @media (hover:none),(prefers-reduced-motion:reduce) {.rama-art i{display:none}}
 @media(min-width:1400px) {
-  .headerinner nav {display:grid;grid-template-columns:repeat(8,max-content);justify-content:end}
-  .header-secondary {display:contents}
-  .header-secondary a[href$="videos/"] {grid-row:1;grid-column:5}
-  .header-secondary a[href$="topics/"] {grid-row:1;grid-column:6}
-  .headerinner #saved {grid-row:1;grid-column:7}
-  .headerinner #theme {grid-row:1;grid-column:8}
-  .header-secondary .quote-link {grid-row:2;grid-column:1/-1;justify-self:end;max-width:none;min-height:32px}
+  .headerinner nav.wide-row {display:grid;grid-template-columns:repeat(8,max-content);justify-content:end}
+  .wide-row .header-secondary {display:contents}
+  .wide-row .header-secondary a[href$="videos/"] {grid-row:1;grid-column:5}
+  .wide-row .header-secondary a[href$="topics/"] {grid-row:1;grid-column:6}
+  .wide-row #saved {grid-row:1;grid-column:7}
+  .wide-row #theme {grid-row:1;grid-column:8}
+  .wide-row .header-secondary .quote-link {grid-row:2;grid-column:1/-1;justify-self:end;max-width:none;min-height:32px}
 }
 @media(max-width:359px) {
   #topicStrip .quote-link {max-width:73%}
