@@ -18,9 +18,21 @@ details.watch-topics > summary::marker {font-size:.78em}
 }
 .watch-topics .topic-chips a:is(:hover,:focus-visible) {border-color:var(--gold);color:var(--gold)}
 .watch-heading {display:flex;align-items:flex-start;gap:12px;justify-content:space-between}
-.watch-heading h1 {min-width:0}
+.watch-heading h1,.watch-heading-copy {min-width:0;overflow-wrap:anywhere}
+.watch-heading-copy h2 {margin:.45rem 0 .7rem}
+.watch-heading-actions {flex:none;display:grid;grid-template-columns:44px;gap:2px;margin:.45rem 0}
+/* Keep the title and player stationary while the saved state is being restored. */
+.watch-heading-actions [data-watch-favorite] {min-height:44px}
+.watch-heading-actions .bookmark {
+  display:grid;place-items:center;width:44px;height:44px;padding:0;border:0;border-radius:.5rem;
+  color:var(--muted);background:transparent;cursor:pointer;
+}
+.watch-heading-actions .favorite-star,.watch-heading-actions .favorite-star::before {width:auto;font-size:23px;line-height:1}
+.watch-heading-actions .bookmark[aria-pressed=true] {color:var(--gold)}
+@media (hover:hover) {.watch-heading-actions .bookmark:hover {color:var(--gold)}}
+.watch-heading-actions :focus-visible {outline:2px solid var(--gold);outline-offset:2px}
 .watch-close {
-  margin-top:.45rem;flex:none;display:grid;place-items:center;
+  margin:0;padding:0;display:grid;place-items:center;
   min-width:44px;min-height:44px;border:1px solid var(--line);border-radius:.5rem;
   font:500 1.5rem/1 system-ui,sans-serif;text-decoration:none;
 }

@@ -780,7 +780,9 @@ function openItem(id,opener=document.activeElement) {
   const start=item.seconds == null ? '' : '?start='+Number(item.seconds);
   const showItemTitle=item.seconds!=null || item.title!==video.title;
   const words=(item.keywords || []).map(k=>archive.enabled ? keywordButton(item,k) : `<button data-query="${safe(k)}">${safe(k)}</button>`);
-  $('detailContent').innerHTML=`<h2 id="${showItemTitle ? 'detailEpisodeTitle' : 'detailTitle'}" tabindex="-1">${safe(video.title)}</h2>
+  $('detailContent').innerHTML=`<div class="watch-heading"><div class="watch-heading-copy"><span class="eyebrow">ВИДЕОМАТЕРИАЛ</span>
+    <h2 id="${showItemTitle ? 'detailEpisodeTitle' : 'detailTitle'}" tabindex="-1">${safe(video.title)}</h2></div>
+    <div class="watch-heading-actions"><button type="button" class="watch-close" id="close" autofocus aria-label="Закрыть">×</button>${favoriteButton(item.id,true)}</div></div>
     <iframe title="Видео YouTube" src="https://www.youtube-nocookie.com/embed/${encodeURIComponent(item.video)}${start}" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen></iframe>
     ${showItemTitle ? `<h3 id="detailTitle" class="watch-chapter-title">${safe(item.title)}</h3>` : ''}
     <div class="watch-controls"><span class="meta">${safe(video.date || 'Дата не указана')}</span><div class="watch-buttons">
@@ -792,6 +794,7 @@ function openItem(id,opener=document.activeElement) {
     ${(video.descriptions || []).map(d=>`<p>${safe(d)}</p>`).join('')}
     ${refs.length ? `<div class="detailslinks"><h3>Дополнительные источники</h3>${refs.map(r=>`<p><a href="${safe(linkURL(r.url))}" target="_blank" rel="noopener noreferrer">${safe(r.text || r.url)} ↗</a></p>`).join('')}</div>` : ''}
     <div class="detail-end watch-buttons"><button type="button" id="detailTop">↑ Наверх</button><button type="button" id="detailEndClose">× Закрыть</button></div>`;
+  $('close').onclick=closeDetail;
   $('detailTop').onclick=()=>{
   $('detailContent').querySelector('h2').focus({preventScroll:true});
   $('detail').scrollTo({top:0,behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'instant':'smooth'});
@@ -844,7 +847,7 @@ function closeDetail() {
   }
 }
 $('detail').addEventListener('cancel',e=>{e.preventDefault();closeDetail()});
-$('close').onclick=closeDetail;$('detail').addEventListener('close',()=>{if (!$('detail').open) $('detailContent').replaceChildren()});document.addEventListener('click',e=>{const place=e.target.closest('[data-event-place]');if(place){if($('detail').open)$('detail').close();archive.toggleCity(place.dataset.eventPlace);return}const b=e.target.closest('[data-cat],[data-section-select],[data-open],[data-query],[data-clear-filters]');if(!b)return;if(b.dataset.clearFilters!==undefined){clearInPlace();return}if(b.dataset.cat!==undefined){selectTopic(b.dataset.cat,'');return}if(b.dataset.sectionSelect!==undefined){selectTopic('',b.dataset.sectionSelect);return}if(b.dataset.open)openItem(b.dataset.open,b);if(b.dataset.query){if($('detail').open)$('detail').close();mode='items';selectTopic('','',b.dataset.query.includes(' ')?'"'+b.dataset.query+'"':b.dataset.query)}});
+$('detail').addEventListener('close',()=>{if (!$('detail').open) $('detailContent').replaceChildren()});document.addEventListener('click',e=>{const place=e.target.closest('[data-event-place]');if(place){if($('detail').open)$('detail').close();archive.toggleCity(place.dataset.eventPlace);return}const b=e.target.closest('[data-cat],[data-section-select],[data-open],[data-query],[data-clear-filters]');if(!b)return;if(b.dataset.clearFilters!==undefined){clearInPlace();return}if(b.dataset.cat!==undefined){selectTopic(b.dataset.cat,'');return}if(b.dataset.sectionSelect!==undefined){selectTopic('',b.dataset.sectionSelect);return}if(b.dataset.open)openItem(b.dataset.open,b);if(b.dataset.query){if($('detail').open)$('detail').close();mode='items';selectTopic('','',b.dataset.query.includes(' ')?'"'+b.dataset.query+'"':b.dataset.query)}});
 $('quick').onclick = e => {
   const link = e.target.closest('a');
   if (!link || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;

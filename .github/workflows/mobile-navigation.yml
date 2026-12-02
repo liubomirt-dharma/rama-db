@@ -7,6 +7,7 @@ on:
       - 'assets/library.css'
       - 'assets/masthead.css'
       - 'assets/global-navigation.js'
+      - 'assets/favorites.js'
       - 'assets/watch.js'
       - 'assets/watch.css'
       - 'assets/index-filters.js'
@@ -32,6 +33,9 @@ jobs:
         run: |
           report="$RUNNER_TEMP/mobile-navigation.txt"
           if ! python -m unittest -v \
+            test_seo_browser.SeoBrowser.test_legacy_release_favorite_across_indexes \
+            test_seo_browser.SeoBrowser.test_watch_favorite_tracks_selected_record \
+            test_seo_browser.SeoBrowser.test_dialog_favorite_sync_with_catalog_and_watch_page \
             test_seo_browser.SeoBrowser.test_watch_disclosure_and_controls \
             test_seo_browser.SeoBrowser.test_watch_close_to_origin_or_catalog \
             test_catalog.Catalog.test_episode_topics_in_record_and_player \

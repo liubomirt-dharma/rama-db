@@ -28,12 +28,20 @@
     topics.open=false;
   }
 
+  const favorite=document.querySelector('[data-watch-favorite]');
+  function updateFavorite(row) {
+    // Older catalog links can also select an untimed record by its DOM id.
+    const record=row || document.getElementById(location.hash.slice(1));
+    const id=record?.querySelector(':scope > [data-favorite-slot]')?.dataset.favoriteSlot || favorite.dataset.watchFavorite;
+    if (favorite.firstElementChild?.dataset.bookmark!==id) favorite.innerHTML=RamaFavorites.button(id,true);
+  }
   let activeRow;
   function selectChapter() {
     const row=clips.get(new URL(location.href).searchParams.get('t'));
     activeRow?.removeAttribute('aria-current');
     row?.setAttribute('aria-current','time');
     activeRow=row;
+    updateFavorite(row);
     const title=row?.querySelector('.chapter-name').textContent || '';
     const src=base.frame+(row ? '?start='+row.dataset.seconds : '');
     // A fresh frame navigates directly to the requested time. Navigating an already
@@ -73,6 +81,7 @@
       frame.scrollIntoView({block:'start'});
     }
   });
+  window.addEventListener('hashchange',()=>updateFavorite(activeRow));
   window.addEventListener('popstate',selectChapter);
   selectChapter();
 })();

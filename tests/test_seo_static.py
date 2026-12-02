@@ -188,6 +188,8 @@ class StaticSeo(unittest.TestCase):
                 html=(ROOT/route/"index.html").read_text()
                 keys={c for item in self.db["items"] if item["video"]==video["id"] for c in item["cats"] if c in self.topics}
                 self.assertEqual(html.count('data-watch-close'),2)
+                self.assertEqual(html.count(f'data-watch-favorite="video:{video["id"]}"'),1)
+                self.assertIn('assets/favorites.js',html)
                 self.assertEqual(html.count('<details class="watch-topics">'),int(bool(keys)))
                 if keys:
                     block=html.split('<details class="watch-topics">')[1].split("</details>")[0]

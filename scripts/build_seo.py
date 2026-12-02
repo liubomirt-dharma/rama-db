@@ -181,36 +181,38 @@ def build(out, fetch=False):
         return COVER
 
     paths = [""]
-    def page(path, heading, title, description, body, parents=(), entity=None, image=COVER, watch=False, index=True, catalog="", parent_index="topics/"):
+    def page(path, heading, title, description, body, parents=(), entity=None, image=COVER, watch_video=None, index=True, catalog="", parent_index="topics/"):
         crumbs = [("", "Главная"), *([("#indexes","Указатели")] if index else []), *parents, (path, heading)]
         breadcrumb = {"@type": "BreadcrumbList", "@id": BASE + path + "#breadcrumbs", "itemListElement": [
             {"@type": "ListItem", "position": n, "name": label, "item": BASE + route}
             for n, (route,label) in enumerate(crumbs, 1)]}
-        webpage = {"@type": "WebPage" if watch or not index else "CollectionPage", "@id": BASE + path + "#page",
+        webpage = {"@type": "WebPage" if watch_video or not index else "CollectionPage", "@id": BASE + path + "#page",
                    "url": BASE + path, "name": heading, "description": description, "inLanguage": "ru",
                    "isPartOf": {"@id": BASE + "#website"}, "breadcrumb": {"@id": breadcrumb["@id"]}}
         graph = [webpage, breadcrumb]
         if entity:
-            entity["@id"] = BASE + path + ("#video" if watch else "#list")
+            entity["@id"] = BASE + path + ("#video" if watch_video else "#list")
             webpage["mainEntity"] = {"@id": entity["@id"]}
             graph.append(entity)
         meta = metadata(path, title, description, graph if index else [], image,
-                        "video.other" if watch else "website", index)
+                        "video.other" if watch_video else "website", index)
         nav = ' <span aria-hidden="true">›</span> '.join(link(p,t) for p,t in crumbs[:-1])
         back = link(catalog, "← В интерактивный каталог").replace("<a ", '<a data-catalog-return ')
         bottom = (f'<nav class="index-end" aria-label="Переходы в конце страницы"><a href="#top">↑ Наверх</a>'
                   + link(parent_index, "← К указателю") + back + "</nav>") if index else ""
         title_html = f'<h1>{escape(heading)}</h1>'
-        if watch:
+        if watch_video:
             close = f'<a class="watch-close" data-watch-close href="{PATH}" aria-label="Закрыть">×</a>'
-            title_html = '<div class="watch-heading">'+f'<h1 tabindex="-1">{escape(heading)}</h1>'+close+'</div>'
+            title_html = (f'<div class="watch-heading"><h1 tabindex="-1">{escape(heading)}</h1>'
+                          f'<div class="watch-heading-actions">{close}'
+                          f'<span data-watch-favorite="video:{escape(watch_video)}"></span></div></div>')
             bottom = (f'<div class="watch-buttons watch-end"><a href="#top" data-watch-top>↑ Наверх</a>'
                       f'<a data-watch-close href="{PATH}">× Закрыть</a></div>'
                       '<nav class="index-end" aria-label="Перейти к подборке">'+link(parent_index,"← К указателю")+back+'</nav>')
         controls = f'<script defer src="{PATH}assets/index-filters.js"></script>' if 'data-index-controls' in body else ""
         sharing = f'<script defer src="{PATH}assets/share.js"></script>' if 'data-share-url' in body else ""
-        stars = f'<script defer src="{PATH}assets/favorites.js"></script>' if 'data-favorite-slot' in body else ''
-        watch_styles = f'<link rel="stylesheet" href="{PATH}assets/watch.css">' if watch else ""
+        stars = f'<script defer src="{PATH}assets/favorites.js"></script>' if watch_video or 'data-favorite-slot' in body else ''
+        watch_styles = f'<link rel="stylesheet" href="{PATH}assets/watch.css">' if watch_video else ""
         html = f"""<!doctype html>
 <html lang="ru" class="seo"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 {meta}
@@ -297,6 +299,9 @@ def build(out, fetch=False):
          "".join(theme_body), entity=item_list(section_entries),parent_index="#indexes")
 
     def favorite_slot(row):
+        if row["type"] == "video" and row["seconds"] is None:
+            return (f'<span data-favorite-slot="video:{escape(row["video"])}" '
+                    f'data-legacy-favorite="{escape(row["id"])}"></span>')
         return f'<span data-favorite-slot="{escape(row["id"])}"></span>'
 
     people_ids = {p["name"]: p["id"] for p in db.get("people", [])}
@@ -362,7 +367,7 @@ def build(out, fetch=False):
         if refs:
             body.append("<h2>Дополнительные источники</h2>"+listing(f'<a href="{escape(r["url"])}">{escape(r.get("text") or r["url"])}</a>' for r in refs))
         body.append(f'<script defer src="{PATH}assets/watch.js"></script>')
-        page(path,title,identity+" · Видеотека «Рама»",desc,"".join(body),[("videos/","Хронологический указатель")],video if date_text else None,image,True,
+        page(path,title,identity+" · Видеотека «Рама»",desc,"".join(body),[("videos/","Хронологический указатель")],video if date_text else None,image,watch_video=vid,
              catalog="#source="+vid,parent_index="videos/")
 
     for sid, secpath in section_routes.items():

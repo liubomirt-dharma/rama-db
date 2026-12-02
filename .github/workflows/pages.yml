@@ -61,9 +61,9 @@ jobs:
       - name: Verify published navigation and watch resources on GitHub Pages
         run: |
           base="https://liubomirt-dharma.github.io/rama-db/"
-          files=(assets/masthead.css assets/global-navigation.js assets/rama-archer.webp assets/watch.css assets/watch.js)
+          files=(assets/masthead.css assets/global-navigation.js assets/rama-archer.webp assets/watch.css assets/watch.js assets/favorites.js assets/catalog-ui.js)
           if [ "${{ needs.build.outputs.source }}" = legacy ]; then
-            files+=(video/-xAawaGkiNc/index.html video/Mu3WB5fEOSk/index.html)
+            files+=(video/-xAawaGkiNc/index.html video/Mu3WB5fEOSk/index.html video/tNK9ydhNDGI/index.html)
           fi
           for file in "${files[@]}"; do
             # Branch-based Pages can finish publishing after the artifact build.
