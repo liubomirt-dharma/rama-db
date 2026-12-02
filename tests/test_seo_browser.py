@@ -149,7 +149,7 @@ class SeoBrowser(unittest.TestCase):
         expect(p.locator("#peopleTitle")).to_be_visible()
         p.locator("[data-close-directory]").first.tap()
         expect(p).to_have_url(watch)
-        self.assertAlmostEqual(p.evaluate("scrollY"),y,delta=2)
+        p.wait_for_function("y=>Math.abs(scrollY-y)<=2",arg=y)
         p.locator("#globalMenuToggle").tap()
         p.locator("#globalMenuPanel [data-theme]").tap()
         expect(p.locator("html")).to_have_class(re.compile("light"))
@@ -260,6 +260,31 @@ class SeoBrowser(unittest.TestCase):
         p.goto(self.base+"#saved=1")
         expect(p.locator(f'#results [data-bookmark="{full}"]')).to_have_attribute("aria-pressed","true")
         expect(p.locator(f'#results [data-bookmark="{zero_id}"]')).to_have_count(0)
+
+    def test_legacy_release_favorite_across_indexes(self):
+        p=self.new_page()
+        p.goto(self.base)
+        old="v034-full"
+        full="video:RTSPlkOi8Hw"
+        keep="v003-t000000"
+        p.evaluate("ids=>localStorage.setItem('rama-favorites',JSON.stringify(ids))",[old,keep])
+        p.goto(self.base+"video/RTSPlkOi8Hw/#"+old)
+        star=p.locator(".watch-heading-actions .bookmark")
+        expect(star).to_have_attribute("data-bookmark",full)
+        expect(star).to_have_attribute("aria-pressed","true")
+        expect(p.locator("li .bookmark")).to_have_attribute("aria-pressed","true")
+        p.goto(self.base+"#saved=1")
+        expect(p.locator(f'#results [data-bookmark="{full}"]')).to_have_count(1)
+        self.assertCountEqual(p.evaluate("JSON.parse(localStorage.getItem('rama-favorites'))"),[old,keep])
+        p.goto(self.base+"topics/chisinau-marches/")
+        listed=p.locator(f'[data-legacy-favorite="{old}"] .bookmark')
+        expect(listed).to_have_attribute("aria-pressed","true")
+        listed.click()
+        self.assertEqual(p.evaluate("JSON.parse(localStorage.getItem('rama-favorites'))"),[keep])
+        listed.click()
+        p.goto(self.base+"video/RTSPlkOi8Hw/")
+        expect(star).to_have_attribute("aria-pressed","true")
+        self.assertCountEqual(p.evaluate("JSON.parse(localStorage.getItem('rama-favorites'))"),[full,keep])
 
     def test_watch_favorite_layout(self):
         for theme in ("light","dark"):

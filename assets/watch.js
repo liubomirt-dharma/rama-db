@@ -32,7 +32,7 @@
   function updateFavorite(row) {
     // Older catalog links can also select an untimed record by its DOM id.
     const record=row || document.getElementById(location.hash.slice(1));
-    const id=record?.matches('.chapter-list > li') ? record.id : favorite.dataset.watchFavorite;
+    const id=record?.querySelector(':scope > [data-favorite-slot]')?.dataset.favoriteSlot || favorite.dataset.watchFavorite;
     if (favorite.firstElementChild?.dataset.bookmark!==id) favorite.innerHTML=RamaFavorites.button(id,true);
   }
   let activeRow;

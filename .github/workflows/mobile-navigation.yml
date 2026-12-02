@@ -33,6 +33,7 @@ jobs:
         run: |
           report="$RUNNER_TEMP/mobile-navigation.txt"
           if ! python -m unittest -v \
+            test_seo_browser.SeoBrowser.test_legacy_release_favorite_across_indexes \
             test_seo_browser.SeoBrowser.test_watch_favorite_tracks_selected_record \
             test_seo_browser.SeoBrowser.test_dialog_favorite_sync_with_catalog_and_watch_page \
             test_seo_browser.SeoBrowser.test_watch_disclosure_and_controls \

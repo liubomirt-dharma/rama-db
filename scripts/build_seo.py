@@ -299,6 +299,9 @@ def build(out, fetch=False):
          "".join(theme_body), entity=item_list(section_entries),parent_index="#indexes")
 
     def favorite_slot(row):
+        if row["type"] == "video" and row["seconds"] is None:
+            return (f'<span data-favorite-slot="video:{escape(row["video"])}" '
+                    f'data-legacy-favorite="{escape(row["id"])}"></span>')
         return f'<span data-favorite-slot="{escape(row["id"])}"></span>'
 
     people_ids = {p["name"]: p["id"] for p in db.get("people", [])}

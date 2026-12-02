@@ -21,6 +21,8 @@ details.watch-topics > summary::marker {font-size:.78em}
 .watch-heading h1,.watch-heading-copy {min-width:0;overflow-wrap:anywhere}
 .watch-heading-copy h2 {margin:.45rem 0 .7rem}
 .watch-heading-actions {flex:none;display:grid;grid-template-columns:44px;gap:2px;margin:.45rem 0}
+/* Keep the title and player stationary while the saved state is being restored. */
+.watch-heading-actions [data-watch-favorite] {min-height:44px}
 .watch-heading-actions .bookmark {
   display:grid;place-items:center;width:44px;height:44px;padding:0;border:0;border-radius:.5rem;
   color:var(--muted);background:transparent;cursor:pointer;
