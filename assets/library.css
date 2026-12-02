@@ -88,7 +88,6 @@ body:has(#topicDrawer[open]) {overflow:hidden}
   .bottom-bar span {font-size:21px; color:var(--gold)}
   body {padding-bottom:calc(66px + env(safe-area-inset-bottom))}
   html {scroll-padding-bottom:66px}
-  header #home,header #saved {display:none}
   #categories {display:block}
   #categories summary {font-size:18px}
   .cat,#peopleNav {font-size:17px; min-height:48px}
@@ -231,13 +230,7 @@ footer nav {flex-wrap:wrap;max-width:100%;overflow-wrap:anywhere}
 a.stat:focus-visible,a.stat:hover span {color:var(--gold);text-decoration:underline}
 .stat {min-width:0;flex-wrap:wrap}
 
-#indexMenu {position:relative;border:0;padding:0}
-#indexMenu summary {gap:4px;list-style:none}
-#indexMenu summary::-webkit-details-marker {display:none}
-#indexMenu summary:focus-visible {outline:2px solid var(--gold);outline-offset:2px}
-#indexMenu div {position:absolute;top:100%;right:0;z-index:6;min-width:230px;padding:5px;background:var(--surface);border:1px solid var(--line);border-radius:8px;box-shadow:0 8px 24px var(--shadow)}
-#indexMenu a,.drawer-indexes a {display:flex;align-items:center;min-height:44px;padding:5px 10px}
-#indexMenu a:hover {background:var(--hover)}
+.drawer-indexes a {display:flex;align-items:center;min-height:44px;padding:5px 10px}
 .drawer-indexes {display:grid;gap:0;border-bottom:1px solid var(--line)}
 .result h3 a:hover,.chapter-name:hover {text-decoration:underline;color:var(--gold)}
 a.stat {min-height:44px;padding:4px;border-radius:5px}
@@ -257,15 +250,6 @@ a.stat:hover,a.stat:active {background:var(--hover)}
 @container (max-width:360px) {
   .record-content .chapter .bookmark {font-size:0;gap:0;padding:4px}
 }
-.compact-menu-label {display:none}
-@media(max-width:1023px),(max-height:500px) and (pointer:coarse) {
-  .headerinner #home,.headerinner #saved,.compact-menu-label {display:inline-flex}
-  .wide-menu-label {display:none}
-  #indexMenu div {max-height:calc(100dvh - var(--header-height) - 8px);overflow:auto}
-  #indexMenu div .nav-item,#indexMenu div #theme {display:flex;width:100%;justify-content:flex-start;padding-inline:10px;color:var(--text);background:transparent;border:0}
-  #indexMenu div #theme::after {content:"Сменить тему";font:600 14px system-ui;margin-left:8px}
-}
-
 .sticky-navigation {position:sticky;top:0;z-index:5;background:var(--bg)}
 .sticky-navigation > header {position:relative;top:auto}
 #categories > .root-topic {

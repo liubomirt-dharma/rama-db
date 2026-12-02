@@ -1,85 +1,113 @@
-/* Both page templates use the same artwork and live, scalable lettering. */
+/* The artwork starts at the viewport edge. Only the masthead spans this grid. */
 header:has(.rama-brand) {
+  --art-height:clamp(84px,7vw,108px);
+  --title-size:clamp(14px,1.18vw,19px);
   --masthead-end:#111b1e;
-  background:linear-gradient(90deg,var(--masthead-end) 0 2px,#003145 max(7%,calc((100% - 1450px)/2 + 65px)) max(22%,calc((100% - 1450px)/2 + 215px)),#092a36 50%,var(--masthead-end) 90%);
   color:#f5efdc;
+  background:linear-gradient(90deg,var(--masthead-end) 0 2px,#003145 18px,
+    #003145 calc(var(--art-height) * 1.7),#092a36 49%,var(--masthead-end) 91%);
 }
-.headerinner,.seo-page .index-header {
-  display:flex;
-  align-items:center;
-  justify-content:space-between;
-  gap:clamp(8px,1.5vw,24px);
-  height:auto;
-  padding-block:0;
+.seo-page .index-header {
+  --art-height:64px;--title-size:13px;
+  display:block;position:sticky;inset-block-start:0;z-index:5;
+  max-width:none;margin:0;padding:0;
+}
+.seo-page main :is([id],a,button,input,select) {scroll-margin-top:calc(var(--global-header-height,108px) + 8px)}
+.headerinner {
+  position:relative;display:flex;align-items:center;justify-content:space-between;
+  gap:14px;max-width:none;height:auto;margin:0;
+  padding:env(safe-area-inset-top,0px) max(clamp(8px,2vw,36px),env(safe-area-inset-right)) 0 0;
 }
 .rama-brand {
-  display:grid;
-  grid-template-columns:minmax(0,clamp(150px,17vw,250px)) max-content minmax(0,1fr);
-  align-items:center;
-  flex:0 1 58%;
-  min-width:0;
-  height:clamp(120px,9vw,140px);
-  text-decoration:none;
+  display:inline-flex;align-items:center;gap:clamp(5px,1vw,16px);
+  color:inherit;text-decoration:none;flex:none;
 }
 .rama-brand::before {
-  content:"";
-  align-self:stretch;
-  background-repeat:no-repeat;
-  background-size:contain;
-  background-image:url("rama-archer.webp");
-  background-position:left center;
-  mask-image:linear-gradient(90deg,transparent,#000 10%,#000 92%,transparent);
-  width:100%;
-  max-width:calc(clamp(120px,9vw,140px) * 1.50);
+  content:"";display:block;height:var(--art-height);aspect-ratio:584 / 390;
+  background:url("rama-archer.webp") left center / contain no-repeat;
+  mask-image:linear-gradient(90deg,transparent,#000 3%,#000 92%,transparent);
 }
 .rama-title {
-  color:#ffcb55;
-  text-align:center;
-  text-transform:uppercase;
-  font:750 clamp(16px,1.75vw,25px)/1.08 system-ui,sans-serif;
-  letter-spacing:.055em;
+  color:#ffcb55;text-align:center;text-transform:uppercase;
+  font:750 var(--title-size)/1.08 system-ui,sans-serif;letter-spacing:.045em;
 }
 .rama-title span,.rama-title strong {display:block}
-.rama-title strong {font-size:2.2em;line-height:1.05;letter-spacing:.025em;color:#ffc03c}
-.headerinner nav {color:#f2eee4;gap:clamp(2px,.6vw,12px);flex:none}
-.headerinner .nav-item {
-  display:inline-flex;
-  align-items:center;
-  justify-content:center;
-  min-width:44px;
-  min-height:44px;
-  padding:4px clamp(3px,.45vw,8px);
-  color:inherit;
-  background:transparent;
-  border:0;
-  font:650 14px/1.25 system-ui,sans-serif;
-  text-align:center;
-  text-decoration:none;
+.rama-title strong {font-size:2.12em;line-height:1.04;letter-spacing:.025em;color:#ffc03c}
+.headerinner nav {
+  display:flex;align-items:center;justify-content:flex-end;flex-wrap:nowrap;
+  gap:clamp(2px,.48vw,10px);color:#f2eee4;
 }
-.headerinner .nav-item:is(:focus-visible,:active,[aria-current]),.headerinner #indexMenu[open] summary {color:#ffcf79}
-.headerinner .nav-item:focus-visible,.headerinner #theme:focus-visible {outline:2px solid #ffcf79;outline-offset:-2px}
-@media (hover:hover) {
-  .headerinner .nav-item:hover {color:#ffcf79}
+.headerinner .nav-item,.headerinner #theme {
+  display:inline-flex;align-items:center;justify-content:center;gap:4px;
+  width:auto;height:auto;min-width:44px;min-height:44px;
+  padding:4px clamp(3px,.46vw,8px);border:0;border-radius:4px;
+  background:transparent;color:inherit;cursor:pointer;white-space:nowrap;
+  font:650 clamp(14px,.92vw,16px)/1.2 system-ui,sans-serif;text-decoration:none;
 }
-.index-header nav a {color:inherit}
-.headerinner #indexMenu div {color:var(--text)}
-.headerinner #theme {background:#182d36;border-color:#56717b}
-.rama-brand:focus-visible,.index-header a:focus-visible {outline:2px solid #ffcf79;outline-offset:-2px}
+.headerinner #theme {font-size:18px}
+.headerinner .nav-item:is(:hover,:focus-visible,:active,[aria-current]),
+.headerinner details[open] > summary {color:#ffcf79}
+.headerinner :is(a,button,summary):focus-visible {outline:2px solid #ffcf79;outline-offset:-3px}
+.headerinner #indexMenu {position:relative;border:0;margin:0;padding:0}
+.headerinner summary {list-style:none}
+.headerinner summary::-webkit-details-marker {display:none}
+#globalMenuPanel {
+  position:absolute;top:100%;right:0;z-index:6;
+  width:max-content;min-width:220px;max-width:calc(100vw - 16px);
+  max-height:calc(100dvh - var(--art-height) - env(safe-area-inset-top) - 8px);overflow-y:auto;overscroll-behavior:contain;
+  padding:5px;background:var(--surface);color:var(--text);
+  border:1px solid var(--line);border-radius:8px;box-shadow:0 8px 24px #0004;
+}
+#globalMenuPanel :is(a,button) {
+  display:flex;align-items:center;width:100%;min-height:44px;
+  padding:6px 12px;border:0;background:transparent;color:inherit;
+  font:600 14px/1.3 system-ui,sans-serif;text-align:left;text-decoration:none;cursor:pointer;
+}
+#globalMenuPanel :is(a,button):is(:hover,:focus-visible) {background:var(--bg);color:var(--gold)}
+#globalMenuPanel :focus-visible {outline-color:var(--gold)}
+.headerinner .compact-only,#globalMenuPanel .compact-only {display:none}
 @media(max-width:1023px) {
-  .rama-brand {height:88px;flex-basis:55%}
-  .rama-brand::before {max-width:132px}
-  .rama-title {font-size:15px}
-}
-@media(max-width:580px) {
-  .headerinner,.seo-page .index-header {display:grid;grid-template-columns:minmax(0,1fr);gap:0}
-  .rama-brand {height:64px;grid-template-columns:minmax(0,1fr) max-content minmax(0,1fr)}
+  header:has(.rama-brand) {--art-height:clamp(56px,11vw,72px);--title-size:clamp(12px,2.55vw,16px)}
+  .seo-page .index-header {--art-height:52px;--title-size:12px}
+  .headerinner {
+    display:grid;grid-template-columns:minmax(0,1fr);gap:0;padding-inline:0;
+  }
+  .rama-brand {justify-self:start;margin-right:calc(78px + env(safe-area-inset-right));gap:clamp(4px,1.6vw,12px)}
   .rama-brand::before {
-    max-width:96px;align-self:center;aspect-ratio:584 / 390;
-    mask-image:linear-gradient(90deg,transparent,#000 10%,#000 92%,transparent),
+    mask-image:linear-gradient(90deg,transparent,#000 3%,#000 92%,transparent),
                linear-gradient(180deg,#000 84%,transparent);
     mask-composite:intersect;
   }
-  .rama-title {font-size:12px}
-  .rama-title strong {font-size:2em}
-  .headerinner nav,.seo-page .index-header nav {justify-self:center;justify-content:center;max-width:100%;flex-wrap:wrap;gap:2px;padding-block:2px}
+  .headerinner nav {
+    justify-content:center;gap:clamp(2px,2vw,18px);
+    padding-inline:max(2px,env(safe-area-inset-left)) max(2px,env(safe-area-inset-right));
+  }
+  .headerinner .nav-item {font-size:14px;padding-inline:clamp(3px,1.1vw,10px)}
+  .headerinner .wide-only,.headerinner #theme.wide-only {display:none}
+  .headerinner .compact-only,#globalMenuPanel .compact-only {display:inline-flex}
+  .headerinner #indexMenu {
+    position:absolute;right:max(4px,env(safe-area-inset-right));top:calc(env(safe-area-inset-top) + 3px);
+  }
+  #indexMenu summary {border:1px solid #56717b;padding-inline:8px;color:#f5efdc}
+  #globalMenuPanel {max-height:calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 52px)}
+}
+#globalMenuToggle .compact-only {column-gap:4px}
+@media(max-width:719px) {
+  .headerinner nav {flex-wrap:wrap;row-gap:0}
+  .rama-brand {min-width:0;max-width:calc(100% - 84px - env(safe-area-inset-right))}
+  .rama-brand::before {flex:0 1 auto;min-width:0}
+}
+@media(min-width:720px) and (max-width:1023px) {
+  .headerinner {display:flex;padding-right:calc(86px + env(safe-area-inset-right))}
+  .rama-brand {margin-right:0}
+  .headerinner nav {gap:6px;padding:0}
+}
+@media(max-width:359px) {
+  .headerinner nav {column-gap:2px}
+  .headerinner .nav-item {padding-inline:2px}
+}
+@media(max-width:1023px) {
+  .sticky-navigation #globalMenuPanel {
+    max-height:calc(100dvh - env(safe-area-inset-top) - var(--bottom-height,0px) - 52px);
+  }
 }

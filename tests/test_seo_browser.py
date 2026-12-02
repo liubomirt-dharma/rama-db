@@ -1,4 +1,5 @@
 """Exercise public /rama-db/ links with JS enabled and disabled."""
+import os
 import re
 from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
@@ -33,7 +34,8 @@ class SeoBrowser(unittest.TestCase):
         cls.base = f"http://127.0.0.1:{server.server_port}/rama-db/"
         pw = sync_playwright().start()
         cls.addClassCleanup(pw.stop)
-        cls.chromium = pw.chromium.launch(executable_path=shutil.which("chromium"))
+        cls.chromium = (pw.webkit.launch() if os.environ.get("RAMA_TEST_BROWSER")=="webkit" else
+                        pw.chromium.launch(executable_path=shutil.which("chromium")))
         cls.addClassCleanup(cls.chromium.close)
 
     def new_page(self, **kwargs):
@@ -107,6 +109,49 @@ class SeoBrowser(unittest.TestCase):
             p.set_viewport_size({"width":width,"height":850})
             self.assertLessEqual(p.evaluate("document.documentElement.scrollWidth"),width)
 
+    def test_global_navigation_on_public_pages(self):
+        p = self.new_page(viewport={"width":390,"height":760},has_touch=True,is_mobile=True,device_scale_factor=2)
+        routes = ("","#mode=videos&sort=new","#kind=fragment","#q=варна","#cat=guru",
+                  "#cat=war-seminar","#directory=people","#person=priya-gauranga","#saved=1",
+                  "videos/","topics/","sections/war/","topics/gita/","seminars/war-seminar/",
+                  "video/Mu3WB5fEOSk/","video/Mu3WB5fEOSk/?t=568","404.html")
+        for route in routes:
+            with self.subTest(route=route):
+                p.goto(self.base+route)
+                p.evaluate("scrollTo({top:900,behavior:'instant'})")
+                toggle = p.locator("#globalMenuToggle")
+                expect(toggle).to_be_in_viewport()
+                box=toggle.bounding_box()
+                self.assertGreaterEqual(min(box["width"],box["height"]),44)
+                header=p.locator("header").bounding_box()
+                toggle.tap()
+                expect(toggle).to_have_attribute("aria-expanded","true")
+                self.assertEqual(header,p.locator("header").bounding_box())
+                links=p.locator("#globalMenuPanel a:visible")
+                self.assertEqual(links.all_text_contents(),["Каталог","Все видео","Все видеофрагменты","Личности",
+                                  "Хронологический указатель","Тематический указатель","Избранное"])
+                self.assertEqual(links.evaluate_all("links=>links.map(a=>a.href)"),
+                                 [self.base+r for r in ("","#mode=videos&sort=new","#kind=fragment","#directory=people",
+                                                        "videos/","topics/","#saved=1")])
+                p.keyboard.press("Escape")
+                expect(toggle).to_be_focused()
+                expect(toggle).to_have_attribute("aria-expanded","false")
+        watch = self.base+"video/Mu3WB5fEOSk/?t=568"
+        p.goto(watch)
+        expect(p.locator("iframe.watch-player")).to_have_attribute("src",re.compile("start=568"))
+        p.evaluate("scrollTo({top:700,behavior:'instant'})")
+        y=p.evaluate("scrollY")
+        p.locator("#globalMenuToggle").tap()
+        p.locator("#globalMenuPanel [data-directory]").tap()
+        expect(p.locator("#peopleTitle")).to_be_visible()
+        p.locator("[data-close-directory]").first.tap()
+        expect(p).to_have_url(watch)
+        self.assertAlmostEqual(p.evaluate("scrollY"),y,delta=2)
+        p.locator("#globalMenuToggle").tap()
+        p.locator("#globalMenuPanel [data-theme]").tap()
+        expect(p.locator("html")).to_have_class(re.compile("light"))
+        expect(p.locator("#globalMenuToggle")).to_have_attribute("aria-expanded","false")
+
     def test_bot_navigation_without_javascript(self):
         p = self.new_page(java_script_enabled=False)
         p.goto(self.base)
@@ -135,14 +180,14 @@ class SeoBrowser(unittest.TestCase):
         menu = p.locator("#indexMenu")
         menu.locator("summary").focus()
         p.keyboard.press("Enter")
-        expect(menu.locator("a").first).to_be_visible()
+        expect(menu.locator('a[href="videos/"]')).to_be_visible()
         p.keyboard.press("Escape")
         expect(menu.locator("summary")).to_be_focused()
         menu.locator("summary").click()
         p.locator(".hero h1").click()
-        expect(menu.locator("a").first).to_be_hidden()
+        expect(menu.locator('a[href="videos/"]')).to_be_hidden()
         menu.locator("summary").click()
-        menu.locator("a").first.click()
+        menu.locator('a[href="videos/"]').click()
         releases = p.locator(".release-list li:visible")
         expect(releases).to_have_count(142)
         p.locator("#indexYear").select_option("2025")

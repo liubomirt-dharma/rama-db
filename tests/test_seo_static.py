@@ -150,6 +150,17 @@ class StaticSeo(unittest.TestCase):
             self.assertEqual(watch.count('data-share-url='),1)
             self.assertIn('data-current-share',watch)
 
+    def test_shared_header_in_every_generated_page(self):
+        for path in [*(url.removeprefix(BASE) for url in self.urls), "404.html"]:
+            with self.subTest(path=path):
+                doc = Document(ROOT/path) if path=="404.html" else document(path)
+                self.assertTrue({"globalMenuToggle","globalMenuPanel","headerPeople","allVideos","allFragments"} <= doc.ids)
+                resources = {urljoin(BASE+path,f) for f in doc.files}
+                self.assertIn(BASE+"assets/global-navigation.js", resources)
+                if path:
+                    self.assertNotIn(BASE+"assets/catalog.js", resources)
+                    self.assertNotIn(BASE+"assets/catalog-ui.js", resources)
+
     def test_internal_references(self):
         for url in self.urls:
             route=url.removeprefix(BASE)

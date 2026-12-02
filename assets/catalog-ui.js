@@ -124,9 +124,17 @@ function focusRoutedView(){
   }
   if (linkedChapter) { openItem(linkedChapter); linkedChapter=''; }
 }
+// A directory opened from another public page can return through native history.
+if (directoryOpen && !history.state && history.length > 1 && document.referrer) {
+  const previous = new URL(document.referrer);
+  const project = new URL('./',location.href);
+  if (previous.origin===project.origin && previous.pathname.startsWith(project.pathname) &&
+      previous.pathname!==location.pathname) history.replaceState({fromSite:true},'');
+}
 let pendingDirectoryReturn;
-function showDirectory() {
-  const from={hash:location.hash, y:window.scrollY, limit};
+function showDirectory(opener) {
+  if (directoryOpen) return;
+  const from={hash:location.hash, y:window.scrollY, limit, opener:opener?.id};
   if ($('topicDrawer').open) closeTopics();
   history.pushState({fromCatalog:from},'', '#directory=people');
   readLocation(); categories(); render(); focusRoutedView();
@@ -134,7 +142,7 @@ function showDirectory() {
 function closeDirectory() {
   if (!directoryOpen) return;
   pendingDirectoryReturn=history.state?.fromCatalog;
-  if (pendingDirectoryReturn) history.back();
+  if (pendingDirectoryReturn || history.state?.fromSite) history.back();
   else {
     history.replaceState(null,'',location.pathname+location.search);
     readLocation(); categories(); render();
@@ -147,7 +155,7 @@ $('peopleNav').onclick=e=>{
 };
 for (const button of $('peopleDirectory').querySelectorAll('[data-close-directory]')) button.onclick=closeDirectory;
 document.addEventListener('keydown',e=>{
-  if(directoryOpen && e.key==='Escape' && !document.querySelector('dialog[open]')) closeDirectory();
+  if(!e.defaultPrevented && directoryOpen && e.key==='Escape' && !document.querySelector('dialog[open]')) closeDirectory();
 });
 window.addEventListener('hashchange',()=>{
   readLocation();
@@ -156,7 +164,9 @@ window.addEventListener('hashchange',()=>{
   if (restore?.hash===location.hash) limit=restore.limit;
   categories();render();
   if (restore?.hash===location.hash) {
-    ($('peopleNav').offsetHeight ? $('peopleNav') : $('currentTopic')).focus({preventScroll:true});
+    const opener = $(restore.opener);
+    const fallback = $('peopleNav').offsetHeight ? $('peopleNav') : $('currentTopic');
+    (opener?.offsetHeight ? opener : fallback).focus({preventScroll:true});
     window.scrollTo({top:restore.y,behavior:'instant'});
   } else focusRoutedView();
 });
@@ -659,6 +669,10 @@ function render(navigate=false){
     const active = chip.hash === '#cat='+category || chip.hash === '#section='+section || directoryOpen && chip.hash === '#directory=people';
     if (active) chip.setAttribute('aria-current','page'); else chip.removeAttribute('aria-current');
   }
+  for (const link of document.querySelectorAll('.headerinner [data-directory]')) {
+    if (directoryOpen || person) link.setAttribute('aria-current','page');
+    else link.removeAttribute('aria-current');
+  }
   $('peopleDirectory').hidden=!directoryOpen;
   $('catalogPage').hidden=directoryOpen;
   if(directoryOpen){
@@ -802,7 +816,9 @@ $('quick').onclick = e => {
   selectTopic(params.get('cat') || '',params.get('section') || '');
 };
 $('search').oninput=()=>{limit=24;clearTimeout(searchTimer);searchTimer=setTimeout(render,130)};$('search').onkeydown=e=>{if(e.key==='Enter'){render();jumpResults()}};$('clear').onclick=()=>{$('search').value='';limit=24;render();$('search').focus()};$('kind').onchange=()=>selectTab($('kind').value==='video'?'videos':'items');
-$('sort').onchange=$('scope').onchange=()=>{limit=24;render()};$('more').onclick=()=>{limit+=24;paintResults(true)};$('reset').onclick=reset;$('clearFilters').onclick=clearInPlace;$('saved').onclick=()=>{const was=savedOnly;clearFilters();category='';section='';mode='items';$('sort').value='relevance';savedOnly=!was;categories();render(true);jumpResults()};$('fragments').onclick=()=>selectTab('items');$('videos').onclick=()=>selectTab('videos');$('theme').onclick=()=>{document.body.classList.toggle('light');try{localStorage.setItem('rama-theme',document.body.classList.contains('light')?'light':'dark')}catch{}};const mq=matchMedia('(max-width:1023px), (max-height:500px) and (pointer:coarse)');
+$('sort').onchange=$('scope').onchange=()=>{limit=24;render()};$('more').onclick=()=>{limit+=24;paintResults(true)};$('reset').onclick=reset;$('clearFilters').onclick=clearInPlace;
+function toggleSaved(){const was=savedOnly;clearFilters();category='';section='';mode='items';$('sort').value='relevance';savedOnly=!was;categories();render(true);jumpResults()}
+$('fragments').onclick=()=>selectTab('items');$('videos').onclick=()=>selectTab('videos');const mq=matchMedia('(max-width:1023px), (max-height:500px) and (pointer:coarse)');
 let topicOpener;
 new ResizeObserver(() => revealTopic()).observe(panel);
 function drawerExpanded(value) {
@@ -824,6 +840,7 @@ function restoreTopics() {
   revealTopic(true);
 }
 function openTopics(button) {
+  $('indexMenu').open=false;
   if (directoryOpen) reset();
   if (!mq.matches) {
     $('topicRail').scrollIntoView({block:'start'});
@@ -874,14 +891,23 @@ $('filterToggle').onclick=()=>{
 // A different hash uses the normal router. Reactivating the same collection
 // must also clear pending search input and return to the results heading.
 document.addEventListener('click', e=>{
-  const link=e.target.closest('#allFragments, #allVideos, #stats a');
+  const link=e.target.closest('.headerinner a, #stats a');
   if (!link || !link.hash || link.hash!==location.hash ||
       !['#kind=fragment','#mode=videos&sort=new'].includes(link.hash) ||
       e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
   e.preventDefault();
   readLocation(); categories(); render(); focusRoutedView();
 });
-$('home').onclick=$('mobileHome').onclick=()=>{reset();window.scrollTo(0,0)};
+function showHome(){reset();window.scrollTo(0,0)}
+$('mobileHome').onclick=showHome;
+document.querySelector('.headerinner').addEventListener('click',e=>{
+  const link=e.target.closest('[data-home],[data-directory],[data-saved]');
+  if (!link || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
+  e.preventDefault();
+  if (link.hasAttribute('data-directory')) showDirectory(link.id ? link : $('indexMenu').querySelector('summary'));
+  else if (link.hasAttribute('data-saved')) toggleSaved();
+  else showHome();
+});
 $('mobileSearch').onclick=()=>{if(directoryOpen)reset();$('search').scrollIntoView({block:'center'});$('search').focus({preventScroll:true})};
 $('mobileSaved').onclick=()=>$('saved').click();
 new ResizeObserver(([entry])=>{
@@ -890,20 +916,6 @@ new ResizeObserver(([entry])=>{
 new ResizeObserver(([entry])=>{
   document.documentElement.style.setProperty('--bottom-height',entry.target.offsetHeight+'px');
 }).observe(document.querySelector('.bottom-bar'));
-const indexMenu = $('indexMenu');
-const menuPanel=indexMenu.querySelector('div');
-function arrangeHeader() {
-  indexMenu.open=false;
-  if (mq.matches) {
-    menuPanel.prepend($('allVideos'));
-    menuPanel.append($('saved'),$('theme'));
-  } else {
-    $('allFragments').before($('allVideos'));
-    indexMenu.after($('saved'),$('theme'));
-  }
-}
-arrangeHeader();
-mq.addEventListener('change',arrangeHeader);
 if (storedNav) {
   limit = storedNav.limit;
   for (const id of storedNav.expanded) expandedVideos.add(id);
@@ -928,20 +940,3 @@ if (storedNav) {
     scroller.scrollBy({top:link.getBoundingClientRect().top-entry.offset,behavior:'instant'});
   }),{once:true});
 } else focusRoutedView();
-
-document.addEventListener('click', event => {
-  if (menuPanel.contains(event.target) && event.target.closest('a,button')) {
-    if (menuPanel.contains(document.activeElement)) indexMenu.querySelector('summary').focus();
-    indexMenu.open=false;
-  } else if (!indexMenu.contains(event.target)) indexMenu.open=false;
-});
-indexMenu.addEventListener('focusout', event => {
-  // A tap in WebKit can blur the summary without focusing the tapped link.
-  if (event.relatedTarget && !indexMenu.contains(event.relatedTarget)) indexMenu.open = false;
-});
-document.addEventListener('keydown', event => {
-  if (indexMenu.open && event.key === 'Escape') {
-    indexMenu.open = false;
-    indexMenu.querySelector('summary').focus();
-  }
-});
