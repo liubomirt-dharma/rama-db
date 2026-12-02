@@ -431,6 +431,7 @@ class SeoBrowser(unittest.TestCase):
 
     def test_watch_favorite_tracks_selected_record(self):
         p=self.new_page(viewport={"width":390,"height":844},is_mobile=True,has_touch=True)
+        p.route("https://www.youtube-nocookie.com/embed/**",lambda r:r.fulfill(content_type="text/html",body="<title>Player</title>"))
         url=self.base+"video/UWnHGLpapCw/"
         full="video:UWnHGLpapCw"
         p.goto(url)

@@ -195,6 +195,11 @@ def main():
         page.goto(args.url,wait_until="domcontentloaded")
         page.bring_to_front()
         move=mouse_for(page,args.headless)
+        # Revalidation may legitimately return a bodyless 304. Request full responses
+        # for byte verification here. The persistent-profile revisit below uses normal caching.
+        network=ctx.new_cdp_session(page)
+        network.send("Network.enable")
+        network.send("Network.setCacheDisabled",{"cacheDisabled":True})
         for index,route in enumerate(("", "videos/","topics/","topics/abuse/","video/Mu3WB5fEOSk/",FRAGMENT)):
             loaded={}
             def response(r):
@@ -204,12 +209,13 @@ def main():
             page.goto(args.url+route,wait_until="domcontentloaded")
             m=measure(page,move,route,out,index,args.observe)
             assert set(loaded)==RESOURCES,(route,list(loaded))
-            for filename,r in loaded.items():
+            m["resourceHashes"]={}
+            for filename,r in list(loaded.items()):
                 digest=hashlib.sha256(r.body()).hexdigest()
+                m["resourceHashes"][filename]=digest
                 if not args.observe:
                     assert r.ok and digest==hashlib.sha256((ROOT/"assets"/filename).read_bytes()).hexdigest(),(route,filename)
                     if filename.endswith(".webp"): assert urlsplit(r.url).query=="v="+digest[:12],r.url
-            m["resourceHashes"]={n:hashlib.sha256(r.body()).hexdigest() for n,r in loaded.items()}
             m["serviceWorker"]=page.evaluate("!!navigator.serviceWorker?.controller")
             page.remove_listener("response",response)
             results[route]=m
