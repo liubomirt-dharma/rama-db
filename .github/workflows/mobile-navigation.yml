@@ -12,6 +12,7 @@ on:
       - 'assets/watch.css'
       - 'assets/index-filters.js'
       - 'scripts/build_seo.py'
+      - 'scripts/run_browser_checks.py'
       - 'tests/test_seo_browser.py'
       - 'tests/test_catalog.py'
       - '.github/workflows/mobile-navigation.yml'
@@ -31,8 +32,7 @@ jobs:
       - name: Check mobile catalog and header in WebKit
         shell: bash
         run: |
-          report="$RUNNER_TEMP/mobile-navigation.txt"
-          if ! python -m unittest -v \
+          python scripts/run_browser_checks.py \
             test_seo_browser.SeoBrowser.test_shortcut_capacity_and_quotes \
             test_seo_browser.SeoBrowser.test_mobile_bottom_bar_and_statistics \
             test_seo_browser.SeoBrowser.test_legacy_release_favorite_across_indexes \
@@ -47,18 +47,7 @@ jobs:
             test_catalog.Catalog.test_full_video_people_and_search \
             test_catalog.Catalog.test_mobile_fragment_navigation \
             test_catalog.Catalog.test_untimed_collections_and_mixed_navigation \
-            test_catalog.Catalog.test_responsive_header_indexes > "$report" 2>&1; then
-            cat "$report"
-            python - "$report" <<'PYTHON'
-          import pathlib, sys
-          report = pathlib.Path(sys.argv[1]).read_text()
-          for failure in report.split("======================================================================")[1:]:
-              message = failure.strip().replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A")
-              print("::error title=WebKit regression::" + message)
-          PYTHON
-            exit 1
-          fi
-          tail -4 "$report" >> "$GITHUB_STEP_SUMMARY"
+            test_catalog.Catalog.test_responsive_header_indexes
         env:
           PYTHONPATH: tests
           RAMA_TEST_BROWSER: webkit
@@ -77,7 +66,7 @@ jobs:
           python-version: '3.12'
       - run: python -m pip install playwright
       - run: python -m playwright install --with-deps ${{ matrix.browser }}
-      - run: python -m unittest -v test_seo_browser.SeoBrowser.test_shortcut_capacity_and_quotes test_seo_browser.SeoBrowser.test_brand_motion_preferences
+      - run: python scripts/run_browser_checks.py test_seo_browser.SeoBrowser.test_shortcut_capacity_and_quotes test_seo_browser.SeoBrowser.test_brand_motion_preferences
         env:
           PYTHONPATH: tests
           RAMA_TEST_BROWSER: ${{ matrix.browser }}
