@@ -295,6 +295,72 @@ class SeoBrowser(unittest.TestCase):
             pixels=tuple(round(v*before.size[i%2]) for i,v in enumerate(box))
             self.assertIsNone(delta.crop(pixels).getbbox(),name)
 
+    def test_visible_brand_motion(self):
+        from io import BytesIO
+        from PIL import Image
+        from watch_brand_motion import MOVING, STILL, differences, rectangle
+        page=self.new_page(reduced_motion="no-preference",viewport={"width":1440,"height":850})
+        page.goto(self.base)
+        page.bring_to_front()
+        brand=page.locator(".rama-brand")
+        art=page.locator(".rama-art")
+        title=page.locator(".rama-title")
+        for width in (1024,1280,1440,1920,2560):
+            with self.subTest(width=width):
+                page.set_viewport_size({"width":width,"height":850})
+                page.mouse.move(width-10,400)
+                page.wait_for_function("!document.querySelector('.rama-brand').getAnimations({subtree:true}).length")
+                nav=page.locator(".headerinner nav").bounding_box()
+                header=page.locator(".headerinner").bounding_box()
+                origin=brand.bounding_box()
+                box=art.bounding_box()
+                letters=title.bounding_box()
+                areas={name:rectangle(box,area) for name,area in {**MOVING,**STILL}.items()}
+                areas["title"]=rectangle(letters,(0,-.06,1,1))
+                areas={k:tuple(v-round(origin["x" if i%2==0 else "y"]) for i,v in enumerate(r))
+                       for k,r in areas.items()}
+                def pixels():
+                    return Image.open(BytesIO(brand.screenshot())).convert("RGB")
+                before=pixels()
+                art.hover(position={"x":8,"y":12})
+                page.wait_for_timeout(1300)
+                first=differences(before,pixels(),areas)
+                after_title=title.bounding_box()
+                self.assertLess(after_title["y"],letters["y"]-.5)
+                for name in (*MOVING,"title"):
+                    self.assertGreater(first[name],8,name)
+                for name in STILL:
+                    self.assertEqual(first[name],0,name)
+                self.assertEqual(nav,page.locator(".headerinner nav").bounding_box())
+                self.assertEqual(header,page.locator(".headerinner").bounding_box())
+                page.mouse.move(letters["x"]+10,letters["y"]+10)
+                self.assertTrue(brand.evaluate("b=>b.getAnimations({subtree:true}).every(a=>a.currentTime>1000)"))
+                page.mouse.move(width-10,400)
+                page.wait_for_function("!document.querySelector('.rama-brand').getAnimations({subtree:true}).length")
+                self.assertFalse(any(differences(before,pixels(),areas).values()))
+
+    def test_brand_touch_and_reentry(self):
+        page=self.new_page(has_touch=True,viewport={"width":1280,"height":800})
+        page.goto(self.base)
+        page.bring_to_front()
+        brand=page.locator(".rama-brand")
+        title=page.locator(".rama-title")
+        brand.evaluate("b=>b.addEventListener('click',e=>e.preventDefault(),{once:true})")
+        brand.tap()
+        self.assertFalse(brand.evaluate("b=>b.getAnimations({subtree:true}).length"))
+        page.mouse.move(700,350)
+        title.hover()
+        page.wait_for_timeout(1400)
+        page.mouse.move(700,350)
+        page.wait_for_timeout(140)
+        letters=title.bounding_box()
+        pos=letters["y"]
+        page.mouse.move(letters["x"]+10,pos+10)
+        self.assertAlmostEqual(title.bounding_box()["y"],pos,delta=.55)
+        self.assertEqual(brand.evaluate("b=>b.getAnimations({subtree:true}).length"),4)
+        page.emulate_media(reduced_motion="reduce")
+        page.wait_for_function("!document.querySelector('.rama-brand').getAnimations({subtree:true}).length")
+
     def test_mobile_bottom_bar_and_statistics(self):
         p=self.new_page(viewport={"width":320,"height":740},has_touch=True,is_mobile=True)
         p.goto(self.base)

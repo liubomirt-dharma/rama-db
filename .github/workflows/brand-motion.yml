@@ -35,7 +35,7 @@ jobs:
           from pathlib import Path
           data=json.loads((Path(os.environ["RUNNER_TEMP"])/"motion/measurements.json").read_text())
           for key, r in data["profiles"].items():
-              print(f"::notice::{key} theme {r['theme']} resources {list(r['assetHashes'])} SW {r['serviceWorker']} console {r['console'][:2]} inputs {r['events']} media {r['first']['media']} layers {[(l['background'],l['display']) for l in r['first']['layers']]}")
+              print(f"::notice::{key} theme {r['theme']} performance {r['performance']} resources {list(r['assetHashes'])} SW {r['serviceWorker']} console {r['console'][:2]} inputs {r['events']} media {r['first']['media']} layers {[(l['background'],l['display']) for l in r['first']['layers']]}")
               print(f"::notice::{key} {r['browser']} peak pixels {r['peak']} hybrid {[len(l['waapi']) for l in r['hybridMouse']['layers']]} return {r['rest']}")
           PY
       - uses: actions/upload-artifact@v4

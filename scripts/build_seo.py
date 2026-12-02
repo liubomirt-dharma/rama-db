@@ -3,6 +3,7 @@ import argparse
 from collections import Counter, defaultdict
 from concurrent.futures import ThreadPoolExecutor
 from datetime import date
+from hashlib import sha256
 from html import escape
 from io import BytesIO
 import json
@@ -138,6 +139,12 @@ def get_thumbnail(job):
 
 def build(out, fetch=False):
     source = (ROOT / "index.html").read_text()
+    # Both the branch-based site and deployment artifact use the same asset revisions.
+    versions = {}
+    for name in ("masthead.css", "global-navigation.js"):
+        digest = sha256((ROOT / "assets" / name).read_bytes()).hexdigest()[:12]
+        versions[name] = f"assets/{name}?v={digest}"
+        source = re.sub(r"assets/" + re.escape(name) + r'(?:\?v=[a-f0-9]+)?(?=")', versions[name], source)
     header = source.split("<!-- global-header -->", 1)[1].split("<!-- /global-header -->", 1)[0]
     # Static pages live at different depths. Their catalog routes return to the project root.
     header = re.sub(r'href="(?!https?://)([^"]*)"', lambda m: 'href="'+PATH+('' if m[1]=='./' else m[1])+'"', header)
@@ -219,9 +226,9 @@ def build(out, fetch=False):
         html = f"""<!doctype html>
 <html lang="ru" class="seo"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 {meta}
-<link rel="stylesheet" href="{PATH}assets/seo.css"><link rel="stylesheet" href="{PATH}assets/masthead.css">
+<link rel="stylesheet" href="{PATH}assets/seo.css"><link rel="stylesheet" href="{PATH}{versions["masthead.css"]}">
 {watch_styles}<script>try{{document.documentElement.classList.toggle('light',localStorage.getItem('rama-theme')==='light')}}catch{{}}</script>
-<script defer src="{PATH}assets/global-navigation.js"></script>{sharing}{stars}{controls}</head><body class="seo-page" id="top">{MARK}
+<script defer src="{PATH}{versions["global-navigation.js"]}"></script>{sharing}{stars}{controls}</head><body class="seo-page" id="top">{MARK}
 <header class="index-header">{page_header}</header>
 <main><div class="index-path"><nav aria-label="Путь к странице">{nav}</nav>{back}</div>{title_html}{body}{bottom}</main>
 <footer>{link("videos/", "Хронологический указатель")}{link("topics/", "Тематический указатель")}</footer></body></html>"""

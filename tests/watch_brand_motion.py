@@ -145,6 +145,12 @@ def main():
                 ctx=browser.new_context(viewport={"width":1440,"height":900},device_scale_factor=1)
             page=ctx.pages[0] if ctx.pages else ctx.new_page()
             page.on("pageerror",lambda exc:errors.append(str(exc)))
+            loaded={}
+            def remember(response):
+                name=Path(urlsplit(response.url).path).name
+                if name in ("masthead.css","global-navigation.js","rama-archer.webp","rama-rays.webp") or name.startswith("rama-leaves-"):
+                    loaded[response.url]=response
+            page.on("response",remember)
             console=[]
             page.on("console",lambda msg:console.append([msg.type,msg.text[:250]]) if msg.type in ("warning","error") else None)
             session=ctx.new_cdp_session(page)
@@ -166,7 +172,7 @@ def main():
               .filter(r=>/masthead\.css|global-navigation\.js|rama-(?:archer|leaves|rays)/.test(r.name)).map(r=>r.name))]""")
             result["assetHashes"]={}
             for url in result["assets"]:
-                resource=ctx.request.get(url)
+                resource=loaded[url]
                 assert resource.ok, (url,resource.status)
                 filename=Path(urlsplit(url).path).name
                 digest=hashlib.sha256(resource.body()).hexdigest()
@@ -175,6 +181,17 @@ def main():
                     assert digest==hashlib.sha256((Path(__file__).resolve().parents[1]/"assets"/filename).read_bytes()).hexdigest(), filename
             result["theme"]=page.evaluate("document.body.classList.contains('light')?'light':'dark'")
             result["serviceWorker"]=page.evaluate("!!navigator.serviceWorker?.controller")
+            session.send("Performance.enable")
+            def metrics():
+                return {m["name"]:m["value"] for m in session.send("Performance.getMetrics")["metrics"]}
+            page.locator(".rama-art").hover()
+            page.wait_for_timeout(200)
+            start=metrics()
+            page.wait_for_timeout(1250)
+            finish=metrics()
+            result["performance"]={k:round(finish[k]-start[k],4) for k in ("LayoutCount","RecalcStyleCount","TaskDuration","Timestamp")}
+            page.mouse.move(600,230)
+            page.wait_for_timeout(850)
             # CDP touch emulation reports a primary coarse pointer even when CDP sends a real mouse event.
             session.send("Emulation.setTouchEmulationEnabled",{"enabled":True,"maxTouchPoints":5})
             page.mouse.move(600,220)
@@ -207,6 +224,11 @@ def main():
             assert max(r["rest"].values())==0 and not any(l["waapi"] for l in r["end"]["layers"]),line
             assert all(l["waapi"] for l in r["hybridMouse"]["layers"]),line
     assert not errors,errors
+    if not args.headless:
+        video=args.out/"chrome-hover.mp4"
+        length=float(subprocess.check_output(["ffprobe","-v","error","-show_entries","format=duration",
+                     "-of","default=noprint_wrappers=1:nokey=1",str(video)],text=True))
+        assert 19<=length<=20 and video.stat().st_size>10_000,(length,video.stat().st_size)
 
 if __name__=="__main__":
     try:
