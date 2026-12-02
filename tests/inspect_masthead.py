@@ -18,7 +18,7 @@ import numpy as np
 from PIL import Image
 from playwright.sync_api import sync_playwright
 
-from header_consistency import ROUTES, snapshot
+from header_consistency import compare, snapshot
 from watch_brand_motion import MOVING, STILL, SITE, differences, rectangle, desktop_pointer
 
 ROOT=Path(__file__).resolve().parents[1]
@@ -64,8 +64,13 @@ def layers(page):
 def measure(page, move, route, out, index, observe):
     art=page.locator(".rama-art")
     brand=page.locator(".rama-brand")
+    # Deliver an actual motion after each navigation, even when the OS cursor was
+    # already at the previous page's exit point. Use coordinates outside the video iframe.
+    move(620,150)
+    page.wait_for_timeout(90)
     move(550,18)
-    page.wait_for_timeout(900)
+    page.wait_for_function("!document.querySelector('.rama-brand').matches(':hover') && !document.querySelector('.rama-brand').getAnimations({subtree:true}).length")
+    page.wait_for_timeout(200)
     page.evaluate("document.fonts.ready")
     src=art.bounding_box()
     title=page.locator(".rama-title").bounding_box()
@@ -74,11 +79,14 @@ def measure(page, move, route, out, index, observe):
     areas={k:rectangle(src,r) for k,r in {**MOVING,**STILL}.items()}
     areas["title"]=rectangle(title,(0,0,1,1))
     def frame():
-        return Image.open(io.BytesIO(page.screenshot(clip=clip,scale="css"))).convert("RGB")
+        return Image.open(io.BytesIO(page.screenshot(scale="css"))).convert("RGB").crop((0,0,clip["width"],clip["height"]))
     rest=frame()
     if index in (0,5):
-        page.locator("header").first.screenshot(path=out/f"header-{index}.png")
+        header=page.locator("header").first.bounding_box()
+        screen=Image.open(io.BytesIO(page.screenshot(scale="css")))
+        screen.crop((0,round(header["y"]),round(header["width"]),round(header["y"]+header["height"]))).save(out/f"header-{index}.png")
     neutral=layers(page)
+    assert not any(item["animations"] for item in neutral),(route,neutral)
     move(src["x"]+src["width"]*.46,src["y"]+src["height"]*.32)
     start=time.monotonic()
     frames=[]
@@ -264,6 +272,7 @@ def main():
         warm.pages[0].locator(".rama-art").hover()
         warm.pages[0].wait_for_timeout(800)
         results["warm"]=layers(warm.pages[0])
+        assert all(s["animations"] for s in results["warm"]),results["warm"]
         warm.close()
         browser=pw.chromium.launch(**options)
         private=browser.new_context(no_viewport=True)
@@ -275,6 +284,14 @@ def main():
         p.goto(args.url+FRAGMENT,wait_until="domcontentloaded")
         p.bring_to_front()
         results["private"]=measure(p,mouse_for(p,args.headless),FRAGMENT,out,6,args.observe)
+        if sys.platform=="win32" and not args.observe:
+            for theme in ("dark","light"):
+                view=browser.new_context(viewport={"width":1440,"height":900})
+                view.add_init_script(f"localStorage.setItem('rama-theme','{theme}')")
+                test_page=view.new_page()
+                test_page.mouse.move(550,18)
+                compare(test_page,args.url,routes=("",FRAGMENT),out=out/theme)
+                view.close()
         browser.close()
         # Exercise high pixel density and software rendering separately from the system default.
         software=pw.chromium.launch(**{**options,"args":[*options["args"],"--disable-gpu"]})
