@@ -162,7 +162,9 @@ def mouse_for(page,headless):
             native=ctypes.windll.user32.SetCursorPos
         else: native=desktop_pointer()
         page.evaluate("""document.addEventListener('pointermove',e=>window.pointerOffset=[e.screenX-e.clientX,e.screenY-e.clientY],{once:true})""")
-        page.mouse.move(540,300)
+        page.mouse.move(400,14)
+        page.mouse.move(405,18)
+        page.wait_for_function("Array.isArray(window.pointerOffset)")
         dx,dy=page.evaluate("pointerOffset")
         def move(x,y):
             native(round(x+dx),round(y+dy))
@@ -207,9 +209,21 @@ def main():
                 if not args.observe:
                     assert r.ok and digest==hashlib.sha256((ROOT/"assets"/filename).read_bytes()).hexdigest(),(route,filename)
                     if filename.endswith(".webp"): assert urlsplit(r.url).query=="v="+digest[:12],r.url
+            m["resourceHashes"]={n:hashlib.sha256(r.body()).hexdigest() for n,r in loaded.items()}
+            m["serviceWorker"]=page.evaluate("!!navigator.serviceWorker?.controller")
             page.remove_listener("response",response)
             results[route]=m
             save()
+        if not args.observe:
+            for route in ("?debugMotion=1",FRAGMENT+"&debugMotion=1"):
+                page.goto(args.url+route,wait_until="domcontentloaded")
+                panel=page.locator(".motion-diagnostics")
+                panel.get_by_role("button",name="Запустить анимацию").click()
+                page.wait_for_timeout(650)
+                debug=json.loads(panel.locator("pre").inner_text())
+                assert debug["active"] and debug["activeAnimations"]>=4 and len(debug["assets"])==5,debug
+                panel.get_by_role("button",name="Остановить анимацию").click()
+                assert not any(s["animations"] for s in layers(page))
         settings=ctx.new_page()
         settings.goto("chrome://settings/appearance",wait_until="domcontentloaded")
         results["zoom"]={}
@@ -226,6 +240,8 @@ def main():
                 for a,b in zip(pairs[0]["entries"],pairs[1]["entries"]):
                     assert max(abs(x-y) for x,y in zip(a[1],b[1]))<=1,(factor,a,b)
                     assert b[1][0]+b[1][2]<=pairs[1]["viewport"]+1,(factor,b)
+        raw_dpr=results["zoom"][1][0]
+        assert all(abs(measured[0]/raw_dpr-factor)<.02 for factor,measured in results["zoom"].items()),results["zoom"]
         settings.evaluate("new Promise(done=>chrome.settingsPrivate.setDefaultZoom(1,done))")
         settings.close()
         page.bring_to_front()
@@ -249,8 +265,23 @@ def main():
         p.bring_to_front()
         results["private"]=measure(p,mouse_for(p,args.headless),FRAGMENT,out,6,args.observe)
         browser.close()
+        # Exercise high pixel density and software rendering separately from the system default.
+        software=pw.chromium.launch(**{**options,"args":[*options["args"],"--disable-gpu"]})
+        dense=software.new_context(viewport={"width":1440,"height":900},device_scale_factor=2)
+        p=dense.new_page()
+        p.goto(args.url+FRAGMENT,wait_until="domcontentloaded")
+        p.locator(".rama-art").hover()
+        p.wait_for_timeout(900)
+        results["softwareDpr2"]={"dpr":p.evaluate("devicePixelRatio"),"layers":layers(p)}
+        assert all(s["animations"] for s in results["softwareDpr2"]["layers"])
+        p.emulate_media(reduced_motion="reduce")
+        p.wait_for_function("!document.querySelector('.rama-brand').getAnimations({subtree:true}).length")
+        software.close()
         save()
     example=results[FRAGMENT]["frames"]
+    for route in ("",FRAGMENT):
+        g=results[route]["geometry"]
+        print(f"::notice::{route or 'catalog'} viewport {g['viewport']}, header {g['entries'][0][1]}, art {g['entries'][1][1]}, quote {next((e[7] for e in g['entries'] if e[0]=='quote-link'),None)}",flush=True)
     print(f"::notice::Chrome {results['browser']}, GPU {results['gpu']}, zoom {results['zoom']}, fragment frames {example[:2]+example[-1:]}, return {results[FRAGMENT]['release']}",flush=True)
 
 

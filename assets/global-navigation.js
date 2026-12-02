@@ -193,6 +193,7 @@ function showMotionDiagnostics(brand, input, setMode) {
     }
   } catch (e) {errors.push(e.message)}
   for (const name of names) if (!brand.querySelector(name)) errors.push('Отсутствует '+name);
+  let lastHoverSample=null;
   function render() {
     const media=Object.fromEntries(['prefers-reduced-motion:reduce','hover:hover','any-hover:hover','pointer:fine',
       'any-pointer:fine','pointer:coarse','any-pointer:coarse'].map(q=>[q,matchMedia('('+q+')').matches]));
@@ -209,6 +210,8 @@ function showMotionDiagnostics(brand, input, setMode) {
       ...state,hovered,mouseInside:(state.carried || hovered) && !brand.hasAttribute('data-touch'),visibility:document.visibilityState,
       focused:document.hasFocus(),active:brand.hasAttribute('data-cycle') && !brand.hasAttribute('data-returning'),
       activeAnimations:brand.getAnimations({subtree:true}).length,layers,assets,errors};
+    if (hovered && !state.override && report.active) lastHoverSample={time:new Date().toISOString(),layers};
+    report.lastHoverSample=lastHoverSample;
     output.textContent=JSON.stringify(report,null,2);
     return output.textContent;
   }
