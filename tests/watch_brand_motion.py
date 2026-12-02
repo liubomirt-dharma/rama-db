@@ -1,0 +1,176 @@
+"""Measure real-time painted motion in desktop Chrome on the public Pages site."""
+import argparse
+import ctypes
+import io
+import json
+import math
+import os
+import shutil
+import subprocess
+import tempfile
+import time
+from pathlib import Path
+
+from PIL import Image, ImageChops
+from playwright.sync_api import sync_playwright
+
+SITE = "https://liubomirt-dharma.github.io/rama-db/"
+MOVING = {"upper": (.01,.09,.20,.36), "lower": (.54,.82,.73,.99), "rays": (.32,.10,.54,.20)}
+STILL = {"face": (.40,.25,.54,.40), "left_hand": (.30,.40,.42,.47), "right_hand": (.80,.46,.89,.56),
+         "clothing": (.35,.60,.47,.76), "jewelry": (.32,.51,.46,.61), "bow": (.75,.07,.91,.37),
+         "arrow": (.55,.43,.81,.49)}
+
+def rectangle(box, area):
+    return tuple(round(box["x" if i%2==0 else "y"] + v*box["width" if i%2==0 else "height"])
+                 for i,v in enumerate(area))
+
+def differences(before, after, areas):
+    delta=ImageChops.difference(before,after)
+    channels=delta.split()
+    contrast=ImageChops.lighter(channels[0],ImageChops.lighter(channels[1],channels[2]))
+    return {name:sum(contrast.crop(box).histogram()[12:]) for name,box in areas.items()}
+
+def state(page):
+    return page.locator(".rama-brand").evaluate("""b=>({
+      focused:document.hasFocus(),visible:document.visibilityState,hover:b.matches(':hover'),
+      touch:navigator.maxTouchPoints,media:Object.fromEntries(['hover:hover','pointer:fine','any-hover:hover',
+      'any-pointer:fine','prefers-reduced-motion:reduce'].map(q=>[q,matchMedia('('+q+')').matches])),
+      layers:[...b.querySelectorAll('.rama-art i,.rama-title')].map(e=>{
+        const s=getComputedStyle(e),r=e.getBoundingClientRect();return {name:e.className,width:r.width,height:r.height,
+        transform:s.transform,opacity:s.opacity,origin:s.transformOrigin,filter:s.filter,pointer:s.pointerEvents,
+        animation:[s.animationName,s.animationDuration,s.animationDelay,s.animationIterationCount,s.animationPlayState,s.animationFillMode],
+        transition:s.transition,waapi:e.getAnimations().map(a=>[a.playState,a.currentTime,String(a.effect.getTiming().iterations)])}})})""")
+
+def desktop_pointer():
+    x=ctypes.CDLL("libX11.so.6")
+    xt=ctypes.CDLL("libXtst.so.6")
+    x.XOpenDisplay.restype=ctypes.c_void_p
+    display=ctypes.c_void_p(x.XOpenDisplay(None))
+    if not display:
+        raise RuntimeError("X11 display unavailable")
+    def move(left,top):
+        xt.XTestFakeMotionEvent(display,-1,int(left),int(top),0)
+        x.XFlush(display)
+    return move
+
+def sample(page, out, label, record=False):
+    brand=page.locator(".rama-brand")
+    box=brand.bounding_box()
+    clip={"x":math.floor(box["x"]),"y":math.floor(box["y"]),"width":math.ceil(box["width"])+1,"height":math.ceil(box["height"])+1}
+    art=page.locator(".rama-art").bounding_box()
+    title=page.locator(".rama-title").bounding_box()
+    areas={k:rectangle(art,v) for k,v in {**MOVING,**STILL}.items()}
+    areas["title"]=rectangle(title,(0,-.05,1,1.05))
+    areas={k:(x-clip["x"],y-clip["y"],r-clip["x"],b-clip["y"]) for k,(x,y,r,b) in areas.items()}
+    def shot():
+        return Image.open(io.BytesIO(page.screenshot(clip=clip,scale="css"))).convert("RGB")
+    def point(el,x,y):
+        return (el["x"]+el["width"]*x,el["y"]+el["height"]*y)
+    move=page.mouse.move
+    recorder=None
+    if record:
+        native=desktop_pointer()
+        native(550,400)
+        page.wait_for_function("window.lastPointer!==undefined")
+        dx,dy=page.evaluate("lastPointer")
+        move=lambda x,y:native(x+dx,y+dy)
+    move(600,400)
+    before=shot()
+    before.save(out/(label+"-rest.png"))
+    initial=state(page)
+    if record:
+        recorder=subprocess.Popen(["ffmpeg","-nostdin","-loglevel","error","-y","-f","x11grab","-draw_mouse","1",
+            "-framerate","30","-video_size","640x300","-i",os.environ["DISPLAY"]+"+0,0","-t","19.8",
+            "-c:v","libx264","-preset","veryfast","-pix_fmt","yuv420p","-movflags","+faststart",str(out/"chrome-hover.mp4")])
+        time.sleep(.8)
+    try:
+        move(*point(art,.46,.32))
+        start=time.monotonic()
+        frames=[]
+        first=None
+        for instant in (.4,1.2,2.6,3.5,5.3,7.1,9.2,11.7,14.0,15.2,15.6,16.0):
+            time.sleep(max(0,start+instant-time.monotonic()))
+            if instant==15.6: move(*point(art,.10,.24))
+            if instant==16: move(*point(title,.5,.5))
+            picture=shot()
+            if first is None: first=state(page)
+            if instant in (1.2,3.5,7.1,14.0): picture.save(out/f"{label}-{instant}.png")
+            frames.append({"time":round(time.monotonic()-start,2),"pixels":differences(before,picture,areas),"state":state(page)})
+        move(600,230)
+        returning=state(page)
+        page.wait_for_timeout(1000)
+        rest=differences(before,shot(),areas)
+        peak={k:max(f["pixels"][k] for f in frames) for k in areas}
+        return {"initial":initial,"first":first,"peak":peak,"frames":frames,"returning":returning,"rest":rest,
+                "end":state(page),"events":page.evaluate("window.brandEvents")}
+    finally:
+        if recorder and recorder.wait(timeout=15):
+            raise RuntimeError("Chrome recording failed")
+
+def main():
+    parser=argparse.ArgumentParser()
+    parser.add_argument("--url",default=SITE)
+    parser.add_argument("--out",type=Path,required=True)
+    parser.add_argument("--observe",action="store_true",help="Collect an initial baseline without release thresholds")
+    parser.add_argument("--headless",action="store_true")
+    args=parser.parse_args()
+    args.out.mkdir(parents=True,exist_ok=True)
+    report={}
+    errors=[]
+    executable=shutil.which("google-chrome") or shutil.which("chromium")
+    flags=["--window-position=0,0","--window-size=1440,900","--kiosk","--no-first-run"]
+    with sync_playwright() as pw,tempfile.TemporaryDirectory() as profile:
+        for label in ("normal-dark","private-light"):
+            options=dict(executable_path=executable,headless=args.headless,args=flags)
+            if label=="normal-dark":
+                ctx=pw.chromium.launch_persistent_context(profile,no_viewport=True,**options)
+                browser=None
+            else:
+                browser=pw.chromium.launch(**options)
+                ctx=browser.new_context(viewport={"width":1440,"height":900},device_scale_factor=1)
+            page=ctx.pages[0] if ctx.pages else ctx.new_page()
+            page.on("pageerror",lambda exc:errors.append(str(exc)))
+            console=[]
+            page.on("console",lambda msg:console.append([msg.type,msg.text[:250]]) if msg.type in ("warning","error") else None)
+            session=ctx.new_cdp_session(page)
+            session.send("Network.enable")
+            if browser: session.send("Network.setCacheDisabled",{"cacheDisabled":True})
+            response=page.goto(args.url,wait_until="domcontentloaded")
+            assert response and response.ok
+            if browser: page.locator("#theme").click()
+            else: page.reload(wait_until="domcontentloaded")
+            page.bring_to_front()
+            page.evaluate("""()=>{window.brandEvents=[];const b=document.querySelector('.rama-brand');
+              document.addEventListener('pointermove',e=>window.lastPointer=[e.screenX-e.clientX,e.screenY-e.clientY]);
+              for(const type of ['pointerenter','pointerleave','mouseenter','mouseleave']) b.addEventListener(type,e=>{
+                brandEvents.push([type,e.pointerType,document.elementFromPoint(e.clientX,e.clientY)?.className])})}""")
+            result=sample(page,args.out,label,record=not args.headless and not browser)
+            result["browser"]=session.send("Browser.getVersion")["product"]
+            result["console"]=console
+            result["assets"]=page.evaluate("""performance.getEntriesByType('resource')
+              .filter(r=>/masthead\.css|global-navigation\.js|rama-archer/.test(r.name)).map(r=>r.name)""")
+            result["serviceWorker"]=page.evaluate("!!navigator.serviceWorker?.controller")
+            # CDP touch emulation reports a primary coarse pointer even when CDP sends a real mouse event.
+            session.send("Emulation.setTouchEmulationEnabled",{"enabled":True,"maxTouchPoints":5})
+            page.mouse.move(600,220)
+            page.locator(".rama-art").hover()
+            page.wait_for_timeout(600)
+            result["hybridMouse"]=state(page)
+            report[label]=result
+            ctx.close()
+            if browser: browser.close()
+    (args.out/"measurements.json").write_text(json.dumps({"profiles":report,"errors":errors},ensure_ascii=False,indent=2))
+    for name,r in report.items():
+        line=f"{name} {r['browser']}: {r['peak']} ; hybrid loops {sum(bool(l['waapi']) for l in r['hybridMouse']['layers'])}; return {max(r['rest'].values())}"
+        print(line)
+        if os.environ.get("GITHUB_STEP_SUMMARY"):
+            with open(os.environ["GITHUB_STEP_SUMMARY"],"a") as summary: print(line,file=summary)
+        if not args.observe:
+            assert all(r["peak"][k]>=8 for k in (*MOVING,"title")),line
+            assert all(r["peak"][k]==0 for k in STILL),line
+            assert max(r["rest"].values())==0 and not any(l["waapi"] for l in r["end"]["layers"]),line
+            assert all(l["waapi"] for l in r["hybridMouse"]["layers"]),line
+    assert not errors,errors
+
+if __name__=="__main__":
+    main()
