@@ -315,9 +315,14 @@ class SeoBrowser(unittest.TestCase):
         expect(bar).to_be_hidden()
         p.evaluate("""()=>{delete visualViewport.height;visualViewport.dispatchEvent(new Event('resize'))}""")
         expect(bar).to_be_visible()
-        p.evaluate("window.scrollTo(0,document.documentElement.scrollHeight)")
-        footer=p.locator("footer a").last.bounding_box()
-        self.assertLessEqual(footer["y"]+footer["height"],bar.bounding_box()["y"]+1)
+        p.locator("#search").blur()
+        # Offscreen cards get their real heights during the scroll. Continue to
+        # the current end, as a visitor would, and check the link clears the bar.
+        p.wait_for_function("""()=>{
+          scrollTo({top:document.documentElement.scrollHeight,behavior:'instant'});
+          const last=[...document.querySelectorAll('footer a')].at(-1).getBoundingClientRect();
+          return last.top>=0 && last.bottom<=document.querySelector('.bottom-bar').getBoundingClientRect().top+1;
+        }""")
 
     def test_watch_favorite_tracks_selected_record(self):
         p=self.new_page(viewport={"width":390,"height":844},is_mobile=True,has_touch=True)
