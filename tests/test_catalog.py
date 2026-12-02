@@ -1019,6 +1019,31 @@ class Catalog(unittest.TestCase):
             p.go_back()
             self.assertFalse(p.locator("#indexMenu").evaluate("el=>el.open"))
 
+    def test_episode_topics_in_record_and_player(self):
+        p=self.page
+        p.goto(self.url+"#mode=videos&sort=new")
+        card=p.locator(".video-record").first
+        record=card.locator(".record-info")
+        record.locator(":scope > summary").click()
+        topics=record.locator(".watch-topics")
+        expect(topics.locator("nav")).to_be_hidden()
+        topics.locator("summary").click()
+        names=topics.locator("a").all_text_contents()
+        self.assertGreater(len(names),0)
+        play=card.locator(".actions .primary")
+        play.click()
+        dialog=p.locator("#detail")
+        player=dialog.locator("iframe").element_handle()
+        expect(dialog.locator(".topic-chips")).to_be_hidden()
+        dialog.locator(".watch-topics summary").click()
+        self.assertEqual(dialog.locator(".topic-chips a").all_text_contents(),names)
+        dialog.locator(".watch-topics summary").click()
+        self.assertTrue(player.evaluate("el=>el.isConnected"))
+        dialog.locator("#detailEndClose").click()
+        expect(play).to_be_focused()
+        expect(topics.locator("nav")).to_be_visible()
+        expect(dialog.locator("iframe")).to_have_count(0)
+
     def test_video_dialogs(self):
         page = self.page
         page.locator("#videos").click()

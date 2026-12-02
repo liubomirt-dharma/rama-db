@@ -7,6 +7,9 @@ on:
       - 'assets/library.css'
       - 'assets/masthead.css'
       - 'assets/global-navigation.js'
+      - 'assets/watch.js'
+      - 'assets/watch.css'
+      - 'assets/index-filters.js'
       - 'scripts/build_seo.py'
       - 'tests/test_seo_browser.py'
       - 'tests/test_catalog.py'
@@ -29,6 +32,9 @@ jobs:
         run: |
           report="$RUNNER_TEMP/mobile-navigation.txt"
           if ! python -m unittest -v \
+            test_seo_browser.SeoBrowser.test_watch_disclosure_and_controls \
+            test_seo_browser.SeoBrowser.test_watch_close_to_origin_or_catalog \
+            test_catalog.Catalog.test_episode_topics_in_record_and_player \
             test_seo_browser.SeoBrowser.test_global_navigation_on_public_pages \
             test_catalog.Catalog.test_header_composition_and_people \
             test_catalog.Catalog.test_sticky_navigation_seam \

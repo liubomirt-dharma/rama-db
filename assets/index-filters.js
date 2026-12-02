@@ -62,6 +62,19 @@
   }
   controls.hidden = false;
   controls.addEventListener('input',update);
-  window.addEventListener('pageshow',update);
+  const fields=[...controls.querySelectorAll('input,select')];
+  window.addEventListener('pagehide',()=>{
+    const values=Object.fromEntries(fields.map(field=>[field.id,field.value]));
+    history.replaceState({...history.state,indexView:{values,y:scrollY}},'');
+  });
+  window.addEventListener('pageshow',event=>{
+    const view=history.state?.indexView;
+    const returning=event.persisted || performance.getEntriesByType('navigation')[0]?.type==='back_forward';
+    if (returning && view) {
+      for (const field of fields) field.value=view.values[field.id] ?? field.value;
+      update();
+      scrollTo({top:view.y,behavior:'instant'});
+    } else update();
+  });
   update();
 })();

@@ -200,17 +200,25 @@ def build(out, fetch=False):
         back = link(catalog, "← В интерактивный каталог").replace("<a ", '<a data-catalog-return ')
         bottom = (f'<nav class="index-end" aria-label="Переходы в конце страницы"><a href="#top">↑ Наверх</a>'
                   + link(parent_index, "← К указателю") + back + "</nav>") if index else ""
+        title_html = f'<h1>{escape(heading)}</h1>'
+        if watch:
+            close = f'<a class="watch-close" data-watch-close href="{PATH}" aria-label="Закрыть">×</a>'
+            title_html = '<div class="watch-heading">'+f'<h1 tabindex="-1">{escape(heading)}</h1>'+close+'</div>'
+            bottom = (f'<div class="watch-buttons watch-end"><a href="#top" data-watch-top>↑ Наверх</a>'
+                      f'<a data-watch-close href="{PATH}">× Закрыть</a></div>'
+                      '<nav class="index-end" aria-label="Перейти к подборке">'+link(parent_index,"← К указателю")+back+'</nav>')
         controls = f'<script defer src="{PATH}assets/index-filters.js"></script>' if 'data-index-controls' in body else ""
         sharing = f'<script defer src="{PATH}assets/share.js"></script>' if 'data-share-url' in body else ""
         stars = f'<script defer src="{PATH}assets/favorites.js"></script>' if 'data-favorite-slot' in body else ''
+        watch_styles = f'<link rel="stylesheet" href="{PATH}assets/watch.css">' if watch else ""
         html = f"""<!doctype html>
 <html lang="ru" class="seo"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 {meta}
 <link rel="stylesheet" href="{PATH}assets/seo.css"><link rel="stylesheet" href="{PATH}assets/masthead.css">
-<script>try{{document.documentElement.classList.toggle('light',localStorage.getItem('rama-theme')==='light')}}catch{{}}</script>
+{watch_styles}<script>try{{document.documentElement.classList.toggle('light',localStorage.getItem('rama-theme')==='light')}}catch{{}}</script>
 <script defer src="{PATH}assets/global-navigation.js"></script>{sharing}{stars}{controls}</head><body class="seo-page" id="top">{MARK}
 <header class="index-header">{header}</header>
-<main><div class="index-path"><nav aria-label="Путь к странице">{nav}</nav>{back}</div><h1>{escape(heading)}</h1>{body}{bottom}</main>
+<main><div class="index-path"><nav aria-label="Путь к странице">{nav}</nav>{back}</div>{title_html}{body}{bottom}</main>
 <footer>{link("videos/", "Хронологический указатель")}{link("topics/", "Тематический указатель")}</footer></body></html>"""
         if index:
             # Keep static snapshots usable at a local root and at the Pages project subpath.
@@ -319,16 +327,11 @@ def build(out, fetch=False):
             video["uploadDate"] = date.fromisoformat(date_text).isoformat()
         body = [f'<iframe class="watch-player" loading="lazy" title="{escape(title)}" src="{embed}" width="800" height="450" allow="encrypted-media; picture-in-picture; fullscreen" allowfullscreen></iframe>',
                 '<p data-current-chapter aria-live="polite"></p>',
-                f'<div class="tools">{pubdate(date_text)}<a data-youtube href="{yt}">Открыть на YouTube</a>{share(path,title,True)}</div>']
+                f'<div class="watch-controls">{pubdate(date_text)}<div class="watch-buttons"><a data-youtube href="{yt}">Открыть на YouTube</a>{share(path,title,True)}</div></div>']
         if topics:
-            body.append('<h2>Темы выпуска</h2><nav aria-label="Темы выпуска">'+" · ".join(link(topic_path(c),cats[c]["name"]) for c in topics)+'</nav>')
-        full_people = list(dict.fromkeys(k for row in items if row["type"] == "video"
-                                         for k in row.get("keywords", []) if k in people_ids))
-        if full_people:
-            video["about"].extend({"@type": "Person", "name": name} for name in full_people)
-            body.append('<h2>Личности</h2><p>'+" · ".join(link("#person="+people_ids[n],n) for n in full_people)+'</p>')
-        if descriptions:
-            body.append('<h2>Описание</h2>'+''.join(f"<p>{escape(t)}</p>" for t in descriptions))
+            body.append(f'<details class="watch-topics"><summary>Темы выпуска ({len(topics)})</summary>'
+                        '<nav class="topic-chips" aria-label="Темы выпуска">'
+                        + "".join(link(topic_path(c),cats[c]["name"]) for c in topics) + '</nav></details>')
         if items:
             heading = "Видеофрагменты выпуска" if dated else "Полное видео"
             body.append(f'<h2>{heading}</h2><ol class="chapter-list">')
@@ -348,10 +351,17 @@ def build(out, fetch=False):
             video["hasPart"] = clips
         if items:
             body.append("</ol>")
+        full_people = list(dict.fromkeys(k for row in items if row["type"] == "video"
+                                         for k in row.get("keywords", []) if k in people_ids))
+        if full_people:
+            video["about"].extend({"@type": "Person", "name": name} for name in full_people)
+            body.append('<h2>Личности</h2><p>'+" · ".join(link("#person="+people_ids[n],n) for n in full_people)+'</p>')
+        if descriptions:
+            body.append('<h2>Описание</h2>'+''.join(f"<p>{escape(t)}</p>" for t in descriptions))
         refs = [r for r in v["references"] if urlsplit(r["url"]).scheme in ("https","http")]
         if refs:
             body.append("<h2>Дополнительные источники</h2>"+listing(f'<a href="{escape(r["url"])}">{escape(r.get("text") or r["url"])}</a>' for r in refs))
-        body.append(f'<script src="{PATH}assets/watch.js"></script>')
+        body.append(f'<script defer src="{PATH}assets/watch.js"></script>')
         page(path,title,identity+" · Видеотека «Рама»",desc,"".join(body),[("videos/","Хронологический указатель")],video if date_text else None,image,True,
              catalog="#source="+vid,parent_index="videos/")
 
