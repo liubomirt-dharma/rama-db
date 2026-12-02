@@ -111,3 +111,9 @@ header:has(.rama-brand) {
     max-height:calc(100dvh - env(safe-area-inset-top) - var(--bottom-height,0px) - 52px);
   }
 }
+@media(max-width:719px) {
+  .headerinner nav {
+    display:grid;grid-template-columns:auto auto minmax(0,max-content);align-items:stretch;
+  }
+  .headerinner nav > .nav-item {white-space:normal;overflow-wrap:anywhere}
+}

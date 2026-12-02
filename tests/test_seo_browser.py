@@ -44,7 +44,7 @@ class SeoBrowser(unittest.TestCase):
         page = context.new_page()
         context.route("https://**",lambda r:r.abort())
         errors = []
-        page.on("pageerror",lambda e:errors.append(str(e)))
+        page.on("pageerror",lambda e:errors.append(f"{page.url} {e}: {e.stack}"))
         self.addCleanup(self.assertEqual,errors,[])
         return page
 
@@ -111,6 +111,9 @@ class SeoBrowser(unittest.TestCase):
 
     def test_global_navigation_on_public_pages(self):
         p = self.new_page(viewport={"width":390,"height":760},has_touch=True,is_mobile=True,device_scale_factor=2)
+        # The navigation scenario exercises the watch URL independently of YouTube playback.
+        p.route("https://www.youtube-nocookie.com/embed/**",
+                lambda route: route.fulfill(content_type="text/html",body="<title>Video player</title>"))
         routes = ("","#mode=videos&sort=new","#kind=fragment","#q=варна","#cat=guru",
                   "#cat=war-seminar","#directory=people","#person=priya-gauranga","#saved=1",
                   "videos/","topics/","sections/war/","topics/gita/","seminars/war-seminar/",
