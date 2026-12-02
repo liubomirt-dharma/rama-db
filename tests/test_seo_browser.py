@@ -285,7 +285,10 @@ class SeoBrowser(unittest.TestCase):
         self.assertEqual(brand.evaluate("e=>e.getAnimations({subtree:true}).length"),4)
         page.reload()
         page.wait_for_function("document.querySelector('.rama-brand').getAnimations({subtree:true}).length===4")
-        page.goto(self.base+"topics/")
+        # Real in-site navigation retains the referrer and keeps the physical mouse stationary.
+        page.locator('.header-secondary a[href$="topics/"]').focus()
+        page.keyboard.press("Enter")
+        page.wait_for_url(self.base+"topics/")
         page.go_back()
         page.wait_for_function("document.querySelector('.rama-brand').getAnimations({subtree:true}).length===4")
         page.emulate_media(reduced_motion="reduce")

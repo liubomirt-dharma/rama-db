@@ -64,7 +64,7 @@ def layers(page):
 def measure(page, move, route, out, index, observe):
     art=page.locator(".rama-art")
     brand=page.locator(".rama-brand")
-    move(550,300)
+    move(550,18)
     page.wait_for_timeout(900)
     page.evaluate("document.fonts.ready")
     src=art.bounding_box()
@@ -96,7 +96,7 @@ def measure(page, move, route, out, index, observe):
                            brightness=round(float(np.asarray(light).mean()-np.asarray(old).mean()),2)))
     move(title["x"]+10,title["y"]+10)
     move(src["x"]+10,src["y"]+14)
-    move(550,300)
+    move(550,18)
     release=[]
     ended=time.monotonic()
     for instant in (.06,.28,.53,.85):
@@ -105,19 +105,20 @@ def measure(page, move, route, out, index, observe):
     if not observe:
         for k in STILL:
             assert not any(f["pixels"][k] for f in frames),(route,k,frames)
-        assert max(frames[1]["pixels"][k] for k in MOVING)>10
+        assert all(max(f["pixels"][k] for f in frames[:3])>10 for k in MOVING),(route,frames[:3])
         assert all(max(f["pixels"][k] for f in frames)>20 for k in (*MOVING,"title"))
         assert max(f["title"] for f in frames)>4 and max(f["brightness"] for f in frames)>9,(route,frames)
         for k in ("upper","lower"):
             assert max(f[k] for f in frames)>=1,(route,k,frames)
         assert all(b<=a+.3 for a,b in zip(release,release[1:])) and abs(release[-1])<.1,release
-        assert not any(differences(rest,frame(),areas).values())
+        restored=differences(rest,frame(),areas)
+        assert not any(restored.values()),(route,restored,layers(page))
     return {"frames":frames,"release":release,"geometry":snapshot(page)}
 
 
 def demo(page,base,out,move):
     page.goto(base,wait_until="domcontentloaded")
-    move(560,350)
+    move(560,18)
     page.wait_for_timeout(1000)
     # The OS capture includes Chrome and its cursor. Produce the detail view from the same footage.
     cmd=["ffmpeg","-nostdin","-loglevel","error","-y","-f","x11grab","-draw_mouse","1","-framerate","24",
@@ -139,7 +140,7 @@ def demo(page,base,out,move):
             t=page.locator(".rama-title").bounding_box()
             move(t["x"]+16,t["y"]+16)
             page.wait_for_timeout(2500)
-            move(550,300)
+            move(550,18)
             page.wait_for_timeout(1050)
     finally:
         proc.send_signal(signal.SIGINT)
@@ -151,6 +152,21 @@ def demo(page,base,out,move):
         duration=float(subprocess.check_output(["ffprobe","-v","error","-show_entries","format=duration","-of",
                         "csv=p=0",str(file)],text=True))
         assert duration>27,(file,duration)
+
+
+def mouse_for(page,headless):
+    move=page.mouse.move
+    if not headless:
+        if sys.platform=="win32":
+            ctypes.windll.user32.SetProcessDPIAware()
+            native=ctypes.windll.user32.SetCursorPos
+        else: native=desktop_pointer()
+        page.evaluate("""document.addEventListener('pointermove',e=>window.pointerOffset=[e.screenX-e.clientX,e.screenY-e.clientY],{once:true})""")
+        page.mouse.move(540,300)
+        dx,dy=page.evaluate("pointerOffset")
+        def move(x,y):
+            native(round(x+dx),round(y+dy))
+    return move
 
 
 def main():
@@ -176,17 +192,7 @@ def main():
         results["gpu"]=ctx.browser.new_browser_cdp_session().send("SystemInfo.getInfo")["gpu"]["devices"]
         page.goto(args.url,wait_until="domcontentloaded")
         page.bring_to_front()
-        move=page.mouse.move
-        if not args.headless:
-            if sys.platform=="win32":
-                ctypes.windll.user32.SetProcessDPIAware()
-                native=ctypes.windll.user32.SetCursorPos
-            else: native=desktop_pointer()
-            page.evaluate("""document.addEventListener('pointermove',e=>window.pointerOffset=[e.screenX-e.clientX,e.screenY-e.clientY],{once:true})""")
-            page.mouse.move(540,300)
-            dx,dy=page.evaluate("pointerOffset")
-            def move(x,y):
-                native(round(x+dx),round(y+dy))
+        move=mouse_for(page,args.headless)
         for index,route in enumerate(("", "videos/","topics/","topics/abuse/","video/Mu3WB5fEOSk/",FRAGMENT)):
             loaded={}
             def response(r):
@@ -233,14 +239,15 @@ def main():
         results["warm"]=layers(warm.pages[0])
         warm.close()
         browser=pw.chromium.launch(**options)
-        private=browser.new_context(viewport={"width":1440,"height":900})
+        private=browser.new_context(no_viewport=True)
         private.add_init_script("localStorage.setItem('rama-theme','light')")
         p=private.new_page()
         cdp=private.new_cdp_session(p)
         cdp.send("Network.enable")
         cdp.send("Network.setCacheDisabled",{"cacheDisabled":True})
         p.goto(args.url+FRAGMENT,wait_until="domcontentloaded")
-        results["private"]=measure(p,p.mouse.move,FRAGMENT,out,6,args.observe)
+        p.bring_to_front()
+        results["private"]=measure(p,mouse_for(p,args.headless),FRAGMENT,out,6,args.observe)
         browser.close()
         save()
     example=results[FRAGMENT]["frames"]

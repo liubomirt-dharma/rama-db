@@ -1,4 +1,6 @@
 // Shared by the catalog and by the small, statically rendered index and watch pages.
+const headerInitializationErrors=[];
+try {
 (() => {
   const menu=document.getElementById('indexMenu');
   const toggle=menu.querySelector('summary');
@@ -84,6 +86,8 @@
   }
 })();
 
+} catch (error) {headerInitializationErrors.push(String(error));console.error(error)}
+
 // CSS owns the cycles. Keep the current phase alive during the return to rest.
 (() => {
   const brand=document.querySelector('.rama-brand');
@@ -121,11 +125,11 @@
   }
   document.addEventListener('pointermove',clearHint,true);
   document.addEventListener('pointerdown',clearHint,true);
-  function sync() {
+  function sync(over) {
     clearTimeout(timer);
     const blocked=document.hidden || reduce.matches || override==='stop';
     brand.toggleAttribute('data-inhibit',blocked);
-    const inside=(brand.matches(':hover') || carried) && (lastPointer==='mouse' || (!lastPointer && mouse.matches));
+    const inside=over!==false && (brand.matches(':hover') || carried) && (lastPointer==='mouse' || (!lastPointer && mouse.matches));
     if (!blocked && (inside || override==='start')) {
       brand.setAttribute('data-cycle','');
       brand.removeAttribute('data-returning');
@@ -148,7 +152,7 @@
   }
   brand.addEventListener('pointerenter',pointer);
   brand.addEventListener('pointermove',pointer);
-  brand.addEventListener('pointerleave',()=>{point=null;carried=false;sync()});
+  brand.addEventListener('pointerleave',()=>{point=null;carried=false;sync(false)});
   brand.addEventListener('pointercancel',()=>{lastPointer='';clear()});
   window.addEventListener('pageshow',restore);
   window.addEventListener('focus',sync);
@@ -157,7 +161,7 @@
   mouse.addEventListener('change',sync);
   restore();
   if (new URLSearchParams(location.search).get('debugMotion')==='1') {
-    showMotionDiagnostics(brand,()=>({lastPointer,override}),mode=>{override=mode;sync()});
+    showMotionDiagnostics(brand,()=>({lastPointer,override,carried}),mode=>{override=mode;sync()});
   }
 })();
 
@@ -173,7 +177,7 @@ function showMotionDiagnostics(brand, input, setMode) {
   document.body.append(panel);
   const output=panel.querySelector('pre'), feedback=panel.querySelector('output');
   const names=['.leaves-left','.leaves-lower','.crown-rays','.rama-title'];
-  const assets={}, errors=[];
+  const assets={}, errors=[...headerInitializationErrors];
   const css=document.querySelector('link[href*="masthead.css"]');
   const revision=url=>new URL(url).searchParams.get('v');
   const script=document.querySelector('script[src*="global-navigation.js"]');
@@ -202,7 +206,7 @@ function showMotionDiagnostics(brand, input, setMode) {
     const hovered=brand.matches(':hover'), state=input();
     const report={build:revision(css.href)+' / '+revision(script.src),browser:navigator.userAgent,
       viewport:[innerWidth,innerHeight],devicePixelRatio,maxTouchPoints:navigator.maxTouchPoints,media,
-      ...state,hovered,mouseInside:hovered && !brand.hasAttribute('data-touch'),visibility:document.visibilityState,
+      ...state,hovered,mouseInside:(state.carried || hovered) && !brand.hasAttribute('data-touch'),visibility:document.visibilityState,
       focused:document.hasFocus(),active:brand.hasAttribute('data-cycle') && !brand.hasAttribute('data-returning'),
       activeAnimations:brand.getAnimations({subtree:true}).length,layers,assets,errors};
     output.textContent=JSON.stringify(report,null,2);
