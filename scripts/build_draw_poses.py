@@ -31,18 +31,15 @@ def build():
                          [448,401.5,348,300.5,250,290,357,419,453])
     string_distance = np.abs(x-string_x)/np.sqrt(1+np.gradient(string_x,axis=0)**2)
     string = (y>67) & (y<323)
-    line_y = 168+(x-249)*14/308
+    line_y = nock_y+(x-nock_x)*14/308
     shaft = (np.abs(y-line_y)<3) & (x>=249) & (x<=321)
     head = (x>=519) & (x<=566) & (abs(y-181)<13)
-    def pigment(base, background, region):
-        # Estimate coverage of antialiased ink against its local background.
-        delta = np.abs(base-background).max(axis=2)
-        alpha = np.where(region, smooth(4, 72, delta), 0)[..., None]
-        return base*(1-alpha)+background*alpha, alpha
     shaft_bg = (sample(original,x,line_y-4.5)+sample(original,x,line_y+4.5))/2
     # The entire tip sits against blue sky.
     shaft_bg[head] = original[163,546]
-    clean_arrow, arrow_alpha = pigment(original,shaft_bg,shaft|head)
+    contrast = np.abs(original-shaft_bg).max(axis=2)
+    arrow_alpha = np.where(shaft|head,smooth(4,72,contrast),0)[...,None]
+    clean_arrow = original*(1-arrow_alpha)+shaft_bg*arrow_alpha
     # Remove both the ink and its antialiased fringe before repainting the
     # flexing line. In the sky the two samples are the same background colour.
     string_bg = (sample(clean_arrow,string_x-6,y)+sample(clean_arrow,string_x+6,y))/2
@@ -55,7 +52,8 @@ def build():
     arm_axis = 157 + .105*(x-80)
     upper_edge = smooth(-29,-11,y-arm_axis)
     lower_edge = 1-smooth(14,33,y-arm_axis)
-    arm = upper_edge*lower_edge*(1-smooth(0,1,(151-y)/7)*smooth(112,135,x))*smooth(42,74,x)*(1-smooth(246,270,x))
+    arm = upper_edge*lower_edge*(1-smooth(0,1,(151-y)/7)*smooth(112,135,x))
+    arm *= smooth(42,74,x)*(1-smooth(246,270,x))
     # The gold necklace starts immediately below the wrist. Anchor it before
     # filtering the half-size overlay to prevent colour bleeding across its rim.
     arm *= 1-smooth(187,199,y)*smooth(177,198,x)
@@ -64,8 +62,15 @@ def build():
     arm_dy = arm*(2.6-.9*hand)
     # Taper string displacement to zero at its two fixed endpoints.
     tension = np.where(top,(y-67)/101,(323-y)/155).clip(0,1)
-    poses = []
-    for phase in np.linspace(0,1,POSES):
+    arrow_travel = (1-smooth(266,320,x))+smooth(490,516,x)
+    face_guard = (1-smooth(138,148,y))*(1-smooth(292,302,x))*smooth(232,242,x)
+    layers = (
+        (np.broadcast_to([221.,157.,74.],original.shape),string_ink,24*tension,1.7*tension),
+        (original,arrow_alpha,24*arrow_travel,1.1*arrow_travel),
+    )
+    cell = (width//2,height//2)
+    book = Image.new('RGBA',(cell[0],cell[1]*POSES))
+    for i, phase in enumerate(np.linspace(0,1,POSES)):
         # Invert the source displacement so the wrist and the nock share the same destination.
         sx, sy = x.copy(), y.copy()
         for _ in range(4):
@@ -73,10 +78,7 @@ def build():
                       y+phase*map_coordinates(arm_dy,(sy,sx),order=1))
         pose = sample(clean,sx,sy)
         # Premultiplied layers retain the painting's irregular line and highlights.
-        for paint, alpha, dx, dy in (
-            (np.broadcast_to([221.,157.,74.],original.shape),string_ink,24*tension,1.7*tension),
-            (original,arrow_alpha,24*((1-smooth(266,320,x))+smooth(490,516,x)),1.1*((1-smooth(266,320,x))+smooth(490,516,x))),
-        ):
+        for paint, alpha, dx, dy in layers:
             px, py = x+phase*dx, y+phase*dy
             coverage = sample(alpha,px,py)
             pose = pose*(1-coverage)+sample(paint*alpha,px,py)
@@ -84,17 +86,10 @@ def build():
         # Outside the local edits the sampled RGB already equals the original.
         pose = original+(pose-original)*smooth(0,.22,phase)
         # Leave the forehead, eye and upper cheek on the untouched portrait.
-        face_guard = (1-smooth(138,148,y))*(1-smooth(292,302,x))*smooth(232,242,x)
         pose += (original-pose)*face_guard[...,None]
-        poses.append(pose.clip(0,255).round().astype('uint8'))
-    # Store only changed pixels around the pose, including newly revealed sky.
-    neutral = poses[0].astype('int16')
-    cell = (width//2,height//2)
-    book = Image.new('RGBA',(cell[0],cell[1]*POSES))
-    for i, pose in enumerate(poses):
-        delta = pose.astype('int16')-neutral
-        ink = Image.fromarray((original+delta).clip(0,255).astype('uint8'))
-        mask = Image.fromarray(np.any(delta!=0,axis=2).astype('uint8')*255)
+        rgb = pose.clip(0,255).round().astype('uint8')
+        ink = Image.fromarray(rgb)
+        mask = Image.fromarray(np.any(rgb!=original,axis=2).astype('uint8')*255)
         # A tiny collar keeps filtered edges continuous when downsampled in the browser.
         ink.putalpha(mask.filter(ImageFilter.MaxFilter(3)))
         book.paste(ink.resize(cell,Image.Resampling.LANCZOS),(0,i*cell[1]))

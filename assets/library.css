@@ -88,6 +88,8 @@ body:has(#topicDrawer[open]) {overflow:hidden}
   .bottom-bar span {font-size:21px; color:var(--gold)}
   body {padding-bottom:calc(66px + env(safe-area-inset-bottom))}
   html {scroll-padding-bottom:66px}
+}
+@media (max-width:850px), (max-height:500px) and (pointer:coarse) {
   #categories {display:block}
   #categories summary {font-size:18px}
   .cat,#peopleNav {font-size:17px; min-height:48px}
@@ -265,7 +267,9 @@ a.stat:hover,a.stat:active {background:var(--hover)}
 }
 .bottom-bar[data-keyboard] {visibility:hidden}
 
-.bottom-bar button {text-shadow:0 1px 2px var(--bg),0 0 3px var(--bg)}
+.bottom-bar button {
+  text-shadow:0 1px 1px var(--bg),0 -1px 1px var(--bg),1px 0 1px var(--bg),-1px 0 1px var(--bg);
+}
 #homeQuotes {display:none}
 @media(max-width:1023px) {
   #homeQuotes:not([hidden]) {display:flex;justify-content:center;padding:4px 12px 0}
