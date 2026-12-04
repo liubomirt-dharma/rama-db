@@ -35,6 +35,7 @@ class SeoBrowser(unittest.TestCase):
         pw = sync_playwright().start()
         cls.addClassCleanup(pw.stop)
         browser=os.environ.get("RAMA_TEST_BROWSER","chromium")
+        cls.phone=pw.devices["iPhone 13" if browser=="webkit" else "Pixel 7"]
         if browser=="msedge":
             cls.chromium=pw.chromium.launch(channel="msedge")
         elif browser=="chromium":
@@ -258,7 +259,7 @@ class SeoBrowser(unittest.TestCase):
         expect(p).to_have_url(original)
 
     def test_mobile_home_quote_follows_view_and_scroll(self):
-        p=self.new_page(viewport={"width":390,"height":844},is_mobile=True,has_touch=True)
+        p=self.new_page(**self.phone)
         p.goto(self.base)
         link=p.locator("#homeQuotes a")
         for width in (320,360,375,390,430,480,768,932,1024):
