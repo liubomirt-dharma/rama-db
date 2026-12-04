@@ -81,7 +81,7 @@ class Catalog(unittest.TestCase):
                     expect(p.locator(".index-access, .toolbar details")).to_have_count(0)
                     expect(p.locator("footer #indexes a")).to_have_count(2)
                     if width < 1024:
-                        p.locator("#currentTopic").click()
+                        p.locator("#mobileCategories").click()
                         links = p.locator(".drawer-indexes a:visible")
                         close = p.locator("#drawerClose")
                     else:
@@ -174,7 +174,7 @@ class Catalog(unittest.TestCase):
                 p.set_viewport_size({"width":w,"height":h})
                 p.goto(self.url)
                 if w < 1024:
-                    p.locator("#currentTopic").click()
+                    p.locator("#mobileCategories").click()
                 for key in ("section:varna","cat:varnas"):
                     branch = panel.locator(f'details[data-branch="{key}"]')
                     if not branch.evaluate("d=>d.open"):
@@ -182,16 +182,16 @@ class Catalog(unittest.TestCase):
                 panel.locator("[data-cat=kshatriyas]").click()
                 for topic in ("vaishyas","shudras","kshatriyas"):
                     if w < 1024:
-                        p.locator("#currentTopic").click()
+                        p.locator("#mobileCategories").click()
                     self.assertTrue(in_panel())
                     panel.locator(f"[data-cat={topic}]").click()
                     start = p.locator("#topicPath").bounding_box()["y"]
-                    offset = p.evaluate("document.querySelector('header').offsetHeight + document.querySelector('#topicStrip').offsetHeight")
+                    offset = p.evaluate("document.querySelector('header').offsetHeight")
                     self.assertAlmostEqual(start, offset+8, delta=2)
                     expect(p.locator("#topicPath > [aria-current]")).to_have_text(p.locator("#heading").inner_text())
                     if w < 1024:
                         expect(p.locator("#topicDrawer")).to_be_hidden()
-                        expect(p.locator("#topicLabel")).to_contain_text(p.locator("#heading").inner_text())
+                        expect(p.locator("#mobileCategories")).to_have_accessible_name("Темы · "+p.locator("#heading").inner_text())
                     else:
                         self.assertTrue(in_panel())
                         top = panel.evaluate("el=>el.scrollTop")
@@ -207,7 +207,7 @@ class Catalog(unittest.TestCase):
                 expect(p.locator("#heading")).to_have_text("Варны и подварны")
         p.goto(self.url+"#cat=vanaprastha&sort=old")
         p.set_viewport_size({"width":768,"height":1024})
-        p.locator("#currentTopic").click()
+        p.locator("#mobileCategories").click()
         self.assertTrue(in_panel())
         p.set_viewport_size({"width":1024,"height":768})
         expect(p.locator("#topicDrawer")).to_be_hidden()
@@ -367,7 +367,7 @@ class Catalog(unittest.TestCase):
             self.assertTrue(all(min(width,height) >= 44 for width,height in letters))
             p.locator("[data-close-directory]").last.click()
             if w<1024:
-                p.locator("#currentTopic").click()
+                p.locator("#mobileCategories").click()
             panel=p.locator("#categoryPanel")
             self.assertTrue(panel.evaluate("e=>e.scrollWidth<=e.clientWidth"))
             if w<1024:
@@ -724,7 +724,7 @@ class Catalog(unittest.TestCase):
                     p.evaluate("y=>window.scrollTo({top:y,behavior:'instant'})",y)
                     self.assertEqual(p.evaluate("""() => {
                       const header=document.querySelector('header').getBoundingClientRect();
-                      return document.querySelector('#topicStrip').getBoundingClientRect().top-header.bottom;
+                      return document.querySelector('.sticky-navigation').getBoundingClientRect().bottom-header.bottom;
                     }"""),0)
 
     def test_inventory(self):
@@ -805,7 +805,7 @@ class Catalog(unittest.TestCase):
                 p.locator("#layouts [data-layout=text]").click()
                 for key in ("guru", "kshatriyas"):
                     if width < 1024:
-                        p.locator("#currentTopic").click()
+                        p.locator("#mobileCategories").click()
                     button = panel.locator(f"[data-cat={key}]")
                     for ancestor in button.locator("xpath=ancestor::details").all():
                         if not ancestor.evaluate("d=>d.open"):
@@ -818,7 +818,7 @@ class Catalog(unittest.TestCase):
                     expect(p.locator("#topicPath")).to_be_in_viewport()
                     self.assertEqual(self.count(), sum(i["type"]=="fragment" and key in i["cats"] for i in self.items))
                     if width < 1024:
-                        p.locator("#currentTopic").click()
+                        p.locator("#mobileCategories").click()
                     self.assertTrue(button.evaluate("""b=>{
                       const r=b.getBoundingClientRect(), p=b.closest('#categoryPanel').getBoundingClientRect();
                       return r.top>=p.top-1 && r.bottom<=p.bottom+1;
@@ -914,7 +914,7 @@ class Catalog(unittest.TestCase):
             p.set_viewport_size({"width":w,"height":h})
             p.goto(self.url)
             if w<1024:
-                p.locator("#currentTopic").click()
+                p.locator("#mobileCategories").click()
             branch=p.locator('[data-branch="section:war"]')
             branch.locator(":scope > summary").click()
             expect(branch.locator('[data-cat="war-seminar"]')).to_have_count(0)
@@ -1151,7 +1151,7 @@ class Catalog(unittest.TestCase):
                     p.reload()
                     heading = p.locator("#heading")
                     expect(heading).to_be_focused()
-                    offset = p.evaluate("document.querySelector('header').offsetHeight + document.querySelector('#topicStrip').offsetHeight")
+                    offset = p.evaluate("document.querySelector('header').offsetHeight")
                     self.assertAlmostEqual(p.locator("#topicPath").bounding_box()["y"], offset+8, delta=2)
                     expect(heading).to_have_css("outline-style","none")
                     expect(p.locator("#topicPath")).to_be_in_viewport()

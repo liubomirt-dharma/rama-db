@@ -36,6 +36,7 @@ jobs:
             test_seo_browser.SeoBrowser.test_shortcut_capacity_and_quotes \
             test_seo_browser.SeoBrowser.test_visible_brand_motion \
             test_seo_browser.SeoBrowser.test_brand_motion_preferences \
+            test_seo_browser.SeoBrowser.test_mobile_home_quote_follows_view_and_scroll \
             test_seo_browser.SeoBrowser.test_mobile_bottom_bar_and_statistics \
             test_seo_browser.SeoBrowser.test_legacy_release_favorite_across_indexes \
             test_seo_browser.SeoBrowser.test_watch_favorite_tracks_selected_record \

@@ -23,7 +23,7 @@ from watch_brand_motion import MOVING, STILL, SITE, differences, rectangle, desk
 
 ROOT=Path(__file__).resolve().parents[1]
 FRAGMENT="video/Mu3WB5fEOSk/?t=0"
-RESOURCES={"global-navigation.js","masthead.css","rama-archer.webp","rama-rays.webp",
+RESOURCES={"global-navigation.js","masthead.css","rama-archer.webp","rama-rays.webp","rama-draw.webp",
            "rama-leaves-backdrop.webp","rama-leaves-upper.webp","rama-leaves-lower.webp"}
 
 
@@ -90,7 +90,7 @@ def measure(page, move, route, out, index, observe):
     move(src["x"]+src["width"]*.46,src["y"]+src["height"]*.32)
     start=time.monotonic()
     frames=[]
-    for instant in (.25,.55,.85,1.75,2.15):
+    for instant in (.25,.55,.85,1.75,2.15,3.3):
         time.sleep(max(0,instant+start-time.monotonic()))
         image=frame()
         pixels=differences(rest,image,areas)
@@ -113,8 +113,8 @@ def measure(page, move, route, out, index, observe):
     if not observe:
         for k in STILL:
             assert not any(f["pixels"][k] for f in frames),(route,k,frames)
-        assert all(max(f["pixels"][k] for f in frames[:3])>10 for k in MOVING),(route,frames[:3])
-        assert all(max(f["pixels"][k] for f in frames)>20 for k in (*MOVING,"title"))
+        assert all(max(f["pixels"][k] for f in frames[:3])>10 for k in ("upper","lower","rays")),(route,frames[:3])
+        assert all(max(f["pixels"][k] for f in frames)>20 for k in (*MOVING,"title")),(route,frames)
         assert max(f["title"] for f in frames)>4 and max(f["brightness"] for f in frames)>9,(route,frames)
         for k in ("upper","lower"):
             assert max(f[k] for f in frames)>=1,(route,k,frames)
@@ -147,7 +147,7 @@ def demo(page,base,out,move):
             page.wait_for_timeout(950)
             a=page.locator(".rama-art").bounding_box()
             move(a["width"]*.46,a["y"]+a["height"]*.32)
-            page.wait_for_timeout(8200)
+            page.wait_for_timeout(12700)
             move(14,a["y"]+14)
             page.wait_for_timeout(1300)
             t=page.locator(".rama-title").bounding_box()
@@ -227,7 +227,7 @@ def main():
             page.on("response",response)
             page.goto(args.url+route,wait_until="domcontentloaded")
             m=measure(page,move,route,out,index,args.observe)
-            assert set(loaded)==RESOURCES,(route,list(loaded))
+            assert set(loaded)==(RESOURCES-{"rama-draw.webp"} if args.observe and not page.locator(".draw-pose").count() else RESOURCES),(route,list(loaded))
             m["resourceHashes"]={}
             for filename,r in list(loaded.items()):
                 digest=hashlib.sha256(r.body()).hexdigest()
@@ -246,7 +246,7 @@ def main():
                 panel.get_by_role("button",name="Запустить анимацию").click()
                 page.wait_for_timeout(650)
                 debug=json.loads(panel.locator("pre").inner_text())
-                assert debug["active"] and debug["activeAnimations"]>=4 and len(debug["assets"])==5,debug
+                assert debug["active"] and debug["activeAnimations"]>=5 and len(debug["assets"])==6,debug
                 panel.get_by_role("button",name="Остановить анимацию").click()
                 assert not any(s["animations"] for s in layers(page))
         settings=ctx.new_page()

@@ -17,10 +17,14 @@ from PIL import Image, ImageChops
 from playwright.sync_api import sync_playwright
 
 SITE = "https://liubomirt-dharma.github.io/rama-db/"
-MOVING = {"upper": (.01,.09,.20,.36), "lower": (.54,.82,.73,.99), "rays": (.32,.10,.54,.20)}
-STILL = {"face": (.40,.25,.54,.40), "left_hand": (.30,.40,.42,.47), "right_hand": (.80,.46,.89,.56),
-         "clothing": (.35,.60,.47,.76), "jewelry": (.32,.51,.46,.61), "bow": (.75,.07,.91,.37),
-         "arrow": (.55,.43,.81,.49)}
+# Regions follow painted details on the 584 × 390 original. The string crosses
+# the lower cheek and the necklace, so use the eyes and pendant away from its path.
+MOVING = {"upper": (.01,.09,.20,.36), "lower": (.54,.82,.73,.99), "rays": (.32,.10,.54,.20),
+          "hand": (.32,.405,.42,.48), "elbow": (.108,.374,.23,.47),
+          "string": (.55,.25,.70,.35), "arrow": (.91,.435,.969,.51)}
+STILL = {"face": (.44,.275,.50,.355), "right_hand": (.813,.49,.857,.544),
+         "clothing": (.36,.64,.47,.75), "jewelry": (.346,.526,.420,.605),
+         "bow": (.801,.204,.868,.351)}
 
 def rectangle(box, area):
     return tuple(round(box["x" if i%2==0 else "y"] + v*box["width" if i%2==0 else "height"])
@@ -91,7 +95,7 @@ def sample(page, out, label, headed=False, record=False):
     initial=state(page)
     if record:
         recorder=subprocess.Popen(["ffmpeg","-nostdin","-loglevel","error","-y","-f","x11grab","-draw_mouse","1",
-            "-framerate","30","-video_size","640x300","-i",os.environ["DISPLAY"]+"+0,0","-t","19.8",
+            "-framerate","30","-video_size","640x300","-i",os.environ["DISPLAY"]+"+0,0","-t","26",
             "-c:v","libx264","-preset","veryfast","-pix_fmt","yuv420p","-movflags","+faststart",str(out/"chrome-hover.mp4")])
         time.sleep(.8)
     try:
@@ -100,7 +104,7 @@ def sample(page, out, label, headed=False, record=False):
         frames=[]
         hits=[]
         first=None
-        for instant in (.4,1.2,2.6,3.5,5.3,7.1,9.2,11.7,14.0,15.2,15.6,16.0):
+        for instant in (.4,1.2,2.6,3.5,5.3,7.1,9.2,11.7,14.0,15.2,15.6,16.0,18.2,20.1,22.2):
             time.sleep(max(0,start+instant-time.monotonic()))
             if instant==15.6: move(*point(art,.10,.24))
             if instant==16: move(*point(title,.5,.5))
@@ -149,7 +153,7 @@ def main():
             loaded={}
             def remember(response):
                 name=Path(urlsplit(response.url).path).name
-                if name in ("masthead.css","global-navigation.js","rama-archer.webp","rama-rays.webp") or name.startswith("rama-leaves-"):
+                if name in ("masthead.css","global-navigation.js","rama-archer.webp","rama-rays.webp","rama-draw.webp") or name.startswith("rama-leaves-"):
                     loaded[response.url]=response
             page.on("response",remember)
             console=[]
@@ -170,7 +174,7 @@ def main():
             result["browser"]=session.send("Browser.getVersion")["product"]
             result["console"]=console
             result["assets"]=page.evaluate(r"""[...new Set(performance.getEntriesByType('resource')
-              .filter(r=>/masthead\.css|global-navigation\.js|rama-(?:archer|leaves|rays)/.test(r.name)).map(r=>r.name))]""")
+              .filter(r=>/masthead\.css|global-navigation\.js|rama-(?:archer|leaves|rays|draw)/.test(r.name)).map(r=>r.name))]""")
             result["assetHashes"]={}
             for url in result["assets"]:
                 resource=loaded[url]
@@ -210,16 +214,17 @@ def main():
             with open(os.environ["GITHUB_STEP_SUMMARY"],"a") as summary: print(line,file=summary)
         if not args.observe:
             expected={"masthead.css","global-navigation.js","rama-archer.webp","rama-leaves-backdrop.webp",
-                      "rama-leaves-upper.webp","rama-leaves-lower.webp","rama-rays.webp"}
+                      "rama-leaves-upper.webp","rama-leaves-lower.webp","rama-rays.webp","rama-draw.webp"}
             assert expected==set(r["assetHashes"]) and name.endswith(r["theme"])
             assert all(r["hits"]) and len([e for e in r["events"] if e[0]=="pointerenter"])==1,r["events"]
-            for i in range(4):
+            for i in range(5):
                 clocks=[f["state"]["layers"][i]["waapi"][0][1] for f in r["frames"]]
                 assert all(b>a for a,b in zip(clocks,clocks[1:])),clocks
             title_y=r["initial"]["layers"][-1]["y"]
             assert title_y-min(f["state"]["layers"][-1]["y"] for f in r["frames"])>3
-            for k,minimum in {"upper":100,"lower":60,"rays":70,"title":400}.items():
-                for begin,end in ((0,7),(7,14),(14,17)):
+            for k,minimum in {"upper":100,"lower":60,"rays":70,"title":400,
+                              "hand":12,"elbow":12,"string":8,"arrow":8}.items():
+                for begin,end in ((0,7),(7,14),(14,23)):
                     assert max(f["pixels"][k] for f in r["frames"] if begin<=f["time"]<end)>=minimum,line
             assert all(r["peak"][k]==0 for k in STILL),line
             assert max(r["rest"].values())==0 and not any(l["waapi"] for l in r["end"]["layers"]),line
@@ -229,7 +234,7 @@ def main():
         video=args.out/"chrome-hover.mp4"
         length=float(subprocess.check_output(["ffprobe","-v","error","-show_entries","format=duration",
                      "-of","default=noprint_wrappers=1:nokey=1",str(video)],text=True))
-        assert 19<=length<=20 and video.stat().st_size>10_000,(length,video.stat().st_size)
+        assert 25<=length<=27 and video.stat().st_size>10_000,(length,video.stat().st_size)
 
 if __name__=="__main__":
     try:

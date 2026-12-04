@@ -126,11 +126,7 @@ header:has(.rama-brand) {
 }
 .quote-link [aria-hidden] {flex:none}
 .quote-link:hover,.quote-link:focus-visible {color:var(--quote-hover,#ffe0a3);border-color:#b19858}
-#globalMenuPanel .quote-link {color:var(--gold);white-space:normal}
 #globalMenuPanel {width:min(300px,calc(100vw - 16px))}
-#topicStrip .quote-link {color:var(--gold);min-height:44px;max-width:65%;border:0;padding:2px 0;font-size:.8rem;text-align:right}
-#topicStrip .quote-link [aria-hidden]:first-child {display:none}
-#currentTopic {min-width:0}
 @media(min-width:1024px) {
   .headerinner nav {flex:1;min-width:0;flex-wrap:wrap;gap:0 clamp(3px,.5vw,10px)}
   .header-secondary {flex:0 1 100%;min-width:0;display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:clamp(4px,.8vw,16px)}
@@ -162,39 +158,49 @@ header:has(.rama-brand) {
   .wide-row #theme {grid-row:1;grid-column:8}
   .wide-row .header-secondary .quote-link {grid-row:2;grid-column:1/-1;justify-self:end;max-width:none;min-height:32px}
 }
-@media(max-width:359px) {
-  #topicStrip .quote-link {max-width:73%}
-}
 
 
 /* Keep the cycle phase while its amplitude returns to zero on pointer exit. */
 @property --rama-amplitude {syntax:"<number>";inherits:true;initial-value:1}
+@property --rama-draw {syntax:"<number>";inherits:false;initial-value:0}
+@keyframes rama-drawing {
+  0%,100% {--rama-draw:0}
+  46%,54% {--rama-draw:1}
+}
+/* Each cell contains only the retouched pixels for one connected pose.
+   Adjacent poses differ by less than half a screen pixel at the largest masthead size. */
+.rama-brand[data-cycle] .draw-pose {
+  background-image:url("rama-draw.webp?v=582a346a1108");
+  background-size:100% 2500%;
+  background-position:center calc(round(nearest, var(--rama-draw) * var(--rama-amplitude) * 24, 1) * 100% / 24);
+}
 @keyframes rama-upper {
-  0%,100% {transform:translateX(0) rotate(0)}
-  38% {transform:translateX(calc(3.2px * var(--rama-amplitude))) rotate(calc(5.6deg * var(--rama-amplitude)))}
+  0%,100% {transform:translate(0,0) rotate(0)}
+  38% {transform:translate(calc(3.6px * var(--rama-amplitude)),calc(-1.4px * var(--rama-amplitude))) rotate(calc(6.5deg * var(--rama-amplitude)))}
 }
 @keyframes rama-lower {
-  0%,100% {transform:translateX(0) rotate(0)}
-  43% {transform:translateX(calc(-3px * var(--rama-amplitude))) rotate(calc(-4.7deg * var(--rama-amplitude)))}
+  0%,100% {transform:translate(0,0) rotate(0)}
+  43% {transform:translate(calc(-3.4px * var(--rama-amplitude)),calc(-1.1px * var(--rama-amplitude))) rotate(calc(-5.4deg * var(--rama-amplitude)))}
 }
 @keyframes rama-light {0%,100% {opacity:0} 40% {opacity:var(--rama-amplitude)}}
 @keyframes rama-lettering {
   0%,100% {transform:translateY(0)}
-  39% {transform:translateY(calc(-5.4px * var(--rama-amplitude)))}
+  39% {transform:translateY(calc(-5.8px * var(--rama-amplitude)))}
 }
 @media (prefers-reduced-motion:no-preference) {
   .rama-brand[data-cycle] {transition:--rama-amplitude 760ms ease-out}
-  .rama-brand .leaves-left {animation:var(--upper,none) 4.4s ease-in-out infinite}
-  .rama-brand .leaves-lower {animation:var(--lower,none) 5.2s ease-in-out infinite}
+  .rama-brand .leaves-left {animation:var(--upper,none) 5.6s ease-in-out infinite}
+  .rama-brand .leaves-lower {animation:var(--lower,none) 6.4s ease-in-out infinite}
+  .rama-brand .draw-pose {animation:var(--draw-cycle,none) 7s ease-in-out infinite}
   .rama-brand .crown-rays {animation:var(--light-cycle,none) 4.8s ease-in-out infinite}
   .rama-brand .rama-title {will-change:transform;animation:var(--lettering,none) 4.6s ease-in-out infinite}
-  .rama-brand[data-cycle] {--upper:rama-upper;--lower:rama-lower;--light-cycle:rama-light;--lettering:rama-lettering}
+  .rama-brand[data-cycle] {--draw-cycle:rama-drawing;--upper:rama-upper;--lower:rama-lower;--light-cycle:rama-light;--lettering:rama-lettering}
   .rama-brand[data-returning] {--rama-amplitude:0}
   .rama-brand[data-returning] :is(i,.rama-title) {animation-play-state:paused}
 }
 @media (prefers-reduced-motion:no-preference) and (any-hover:hover) and (any-pointer:fine) {
   .rama-brand:hover:not([data-touch],[data-inhibit],[data-outside]) {
-    --upper:rama-upper;--lower:rama-lower;--light-cycle:rama-light;--lettering:rama-lettering
+    --draw-cycle:rama-drawing;--upper:rama-upper;--lower:rama-lower;--light-cycle:rama-light;--lettering:rama-lettering
   }
 }
 .motion-diagnostics {

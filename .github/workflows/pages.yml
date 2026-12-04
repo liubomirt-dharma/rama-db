@@ -61,7 +61,7 @@ jobs:
       - name: Verify published navigation and watch resources on GitHub Pages
         run: |
           base="https://liubomirt-dharma.github.io/rama-db/"
-          files=(assets/library.css assets/masthead.css assets/global-navigation.js assets/rama-archer.webp assets/rama-leaves-{backdrop,upper,lower}.webp assets/rama-rays.webp assets/watch.css assets/watch.js assets/favorites.js assets/catalog-ui.js)
+          files=(assets/library.css assets/masthead.css assets/global-navigation.js assets/rama-archer.webp assets/rama-leaves-{backdrop,upper,lower}.webp assets/rama-rays.webp assets/rama-draw.webp assets/watch.css assets/watch.js assets/favorites.js assets/catalog-ui.js)
           if [ "${{ needs.build.outputs.source }}" = legacy ]; then
             files+=(index.html videos/index.html topics/index.html video/-xAawaGkiNc/index.html video/Mu3WB5fEOSk/index.html video/tNK9ydhNDGI/index.html)
           fi
