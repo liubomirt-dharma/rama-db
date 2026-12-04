@@ -35,6 +35,7 @@ class SeoBrowser(unittest.TestCase):
         pw = sync_playwright().start()
         cls.addClassCleanup(pw.stop)
         browser=os.environ.get("RAMA_TEST_BROWSER","chromium")
+        cls.phone=pw.devices["iPhone 13" if browser=="webkit" else "Pixel 7"]
         if browser=="msedge":
             cls.chromium=pw.chromium.launch(channel="msedge")
         elif browser=="chromium":
@@ -210,7 +211,7 @@ class SeoBrowser(unittest.TestCase):
         p.get_by_role("link",name="Открыть тему в каталоге").click()
         expect(p.locator("#heading")).to_have_text("Кшатрии и подварны кшатриев")
         p.set_viewport_size({"width":390,"height":844})
-        p.locator("#currentTopic").click()
+        p.locator("#mobileCategories").click()
         p.locator(".drawer-indexes a").first.click()
         expect(p.locator("h1")).to_have_text("Хронологический указатель видео")
 
@@ -239,13 +240,13 @@ class SeoBrowser(unittest.TestCase):
                 if extra_rows: self.assertGreater(extra_rows,limit)
                 self.assertEqual(last_id,"allTopics")
                 counts[width]=count
-                link=p.locator(("#topicStrip" if width<1024 else ".header-secondary")+" .quote-link")
+                link=p.locator(("#homeQuotes" if width<1024 else ".header-secondary")+" .quote-link")
                 expect(link).to_have_accessible_name(name)
                 expect(link).to_have_attribute("href",docs)
                 expect(link).to_have_attribute("rel","noopener noreferrer")
                 if width<1024:
                     self.assertGreaterEqual(link.bounding_box()["height"],44)
-                    self.assertLessEqual(p.locator("#currentTopic").bounding_box()["x"],link.bounding_box()["x"])
+                    self.assertEqual(p.locator("#topicStrip, #currentTopic, #globalMenuPanel .quote-link").count(),0)
                 self.assertEqual(p.evaluate("document.documentElement.scrollWidth"),width)
         self.assertLess(counts[320],counts[430])
         self.assertLess(counts[1024],counts[1440])
@@ -256,6 +257,38 @@ class SeoBrowser(unittest.TestCase):
         expect(opened.value).to_have_url(docs)
         self.assertIsNone(opened.value.evaluate("window.opener"))
         expect(p).to_have_url(original)
+
+    def test_mobile_home_quote_follows_view_and_scroll(self):
+        p=self.new_page(**self.phone)
+        p.goto(self.base)
+        link=p.locator("#homeQuotes a")
+        for width in (320,360,375,390,430,480,768,932,1024):
+            p.set_viewport_size({"width":width,"height":844})
+            expect(p.locator("#topicStrip, #globalMenuPanel .quote-link")).to_have_count(0)
+            if width==1024:
+                expect(link).to_be_hidden()
+                expect(p.locator(".header-secondary .quote-link")).to_be_visible()
+                continue
+            p.evaluate("scrollTo({top:0,behavior:'instant'})")
+            expect(link).to_be_in_viewport()
+            self.assertGreaterEqual(link.bounding_box()["y"],p.locator("header").bounding_box()["height"]-1)
+            self.assertLess(link.bounding_box()["y"],p.locator(".hero").bounding_box()["y"])
+            p.evaluate("scrollTo({top:900,behavior:'instant'})")
+            expect(link).not_to_be_in_viewport()
+            p.locator("#mobileCategories").tap()
+            expect(p.locator("#topicDrawer")).to_be_visible()
+            p.locator("#drawerClose").tap()
+        p.set_viewport_size({"width":390,"height":844})
+        for route in ("#kind=fragment","#mode=videos","#cat=guru","#section=war","#q=дхарма",
+                      "#saved=1","#directory=people","#source=Mu3WB5fEOSk","videos/","topics/",
+                      "topics/guru/","video/Mu3WB5fEOSk/","video/Mu3WB5fEOSk/?t=0"):
+            p.goto(self.base+route)
+            expect(p.locator(".quote-link:visible")).to_have_count(0)
+        p.goto(self.base+"#kind=fragment")
+        p.locator("#mobileHome").tap()
+        expect(link).to_be_in_viewport()
+        p.set_viewport_size({"width":844,"height":390})
+        expect(p.locator("#mobileCategories")).to_be_in_viewport()
 
     def test_masthead_consistency(self):
         from header_consistency import compare
@@ -277,22 +310,22 @@ class SeoBrowser(unittest.TestCase):
         expect(panel).to_be_visible()
         panel.get_by_role("button",name="Запустить анимацию").click()
         brand=page.locator(".rama-brand")
-        self.assertEqual(brand.evaluate("e=>e.getAnimations({subtree:true}).length"),4)
+        self.assertEqual(brand.evaluate("e=>e.getAnimations({subtree:true}).length"),5)
         panel.get_by_role("button",name="Остановить анимацию").click()
         self.assertEqual(brand.evaluate("e=>e.getAnimations({subtree:true}).length"),0)
         panel.get_by_role("button",name="По наведению").click()
         page.locator(".rama-art").hover()
         page.evaluate("window.dispatchEvent(new Event('blur'));window.dispatchEvent(new Event('focus'))")
         page.wait_for_timeout(850)
-        self.assertEqual(brand.evaluate("e=>e.getAnimations({subtree:true}).length"),4)
+        self.assertEqual(brand.evaluate("e=>e.getAnimations({subtree:true}).length"),5)
         page.reload()
-        page.wait_for_function("document.querySelector('.rama-brand').getAnimations({subtree:true}).length===4")
+        page.wait_for_function("document.querySelector('.rama-brand').getAnimations({subtree:true}).length===5")
         # Real in-site navigation retains the referrer and keeps the physical mouse stationary.
         page.locator('.header-secondary a[href$="topics/"]').focus()
         page.keyboard.press("Enter")
         page.wait_for_url(self.base+"topics/")
         page.go_back()
-        page.wait_for_function("document.querySelector('.rama-brand').getAnimations({subtree:true}).length===4")
+        page.wait_for_function("document.querySelector('.rama-brand').getAnimations({subtree:true}).length===5")
         page.emulate_media(reduced_motion="reduce")
         panel.get_by_role("button",name="Запустить анимацию").click()
         expect(panel.locator("output")).to_contain_text("уменьшение движения")
@@ -306,7 +339,7 @@ class SeoBrowser(unittest.TestCase):
         nav=p.locator("#home").bounding_box()
         art.hover()
         p.wait_for_function("document.querySelector('.rama-title').getAnimations().some(a=>a.effect.getTiming().iterations===Infinity)")
-        self.assertEqual(art.evaluate("b=>b.getAnimations({subtree:true}).filter(a=>a.effect.getTiming().iterations===Infinity).length"),4)
+        self.assertEqual(art.evaluate("b=>b.getAnimations({subtree:true}).filter(a=>a.effect.getTiming().iterations===Infinity).length"),5)
         self.assertEqual(p.locator(".rama-art").evaluate("b=>getComputedStyle(b).transform"),"none")
         self.assertEqual(p.locator("#home").bounding_box(),nav)
         p.locator("#home").hover()
@@ -315,7 +348,7 @@ class SeoBrowser(unittest.TestCase):
         art.hover()
         self.assertEqual(art.evaluate("b=>b.getAnimations({subtree:true}).length"),0)
 
-    def test_brand_keeps_figure_still(self):
+    def test_brand_moves_connected_pose_and_protects_face_and_costume(self):
         from io import BytesIO
         from PIL import Image, ImageChops
         p=self.new_page(viewport={"width":1920,"height":850},device_scale_factor=3)
@@ -330,11 +363,15 @@ class SeoBrowser(unittest.TestCase):
         after=Image.open(BytesIO(art.screenshot())).convert("RGB")
         delta=ImageChops.difference(before,after)
         self.assertIsNotNone(delta.getbbox())
-        regions={"face":(.40,.25,.54,.41),"hands":(.72,.43,.90,.59),"bow":(.76,.09,.91,.41),
-                 "torso":(.26,.43,.55,.73),"arrow":(.54,.43,.82,.50)}
-        for name,box in regions.items():
-            pixels=tuple(round(v*before.size[i%2]) for i,v in enumerate(box))
-            self.assertIsNone(delta.crop(pixels).getbbox(),name)
+        from watch_brand_motion import MOVING, STILL, differences
+        size=before.size
+        boxes={name:tuple(round(v*size[i%2]) for i,v in enumerate(box))
+               for name,box in {**MOVING,**STILL}.items()}
+        changed=differences(before,after,boxes)
+        for name in MOVING:
+            self.assertGreater(changed[name],10,name)
+        for name in STILL:
+            self.assertEqual(changed[name],0,name)
 
     def test_visible_brand_motion(self):
         from io import BytesIO
@@ -398,7 +435,7 @@ class SeoBrowser(unittest.TestCase):
         pos=letters["y"]
         page.mouse.move(letters["x"]+10,pos+10)
         self.assertAlmostEqual(title.bounding_box()["y"],pos,delta=.55)
-        self.assertEqual(brand.evaluate("b=>b.getAnimations({subtree:true}).filter(a=>a.effect.getTiming().iterations===Infinity).length"),4)
+        self.assertEqual(brand.evaluate("b=>b.getAnimations({subtree:true}).filter(a=>a.effect.getTiming().iterations===Infinity).length"),5)
         page.emulate_media(reduced_motion="reduce")
         page.wait_for_function("!document.querySelector('.rama-brand').getAnimations({subtree:true}).length")
 
@@ -410,6 +447,11 @@ class SeoBrowser(unittest.TestCase):
             p.evaluate("v=>document.body.classList.toggle('light',v==='light')",theme)
             expect(bar).to_have_css("opacity","1")
             bg=bar.evaluate("b=>getComputedStyle(b).backgroundColor")
+            self.assertTrue(bg.endswith("0.5)" if theme=="light" else "0.48)"),bg)
+            self.assertEqual(bar.evaluate("b=>getComputedStyle(b).backdropFilter"),"blur(5px)")
+            for button in bar.get_by_role("button").all():
+                rect=button.bounding_box()
+                self.assertGreaterEqual(min(rect["width"],rect["height"]),44)
             self.assertIn("247, 245, 237" if theme=="light" else "17, 27, 30",bg)
             stat=p.locator("#stats .stat").nth(1)
             number=stat.locator("strong").bounding_box()

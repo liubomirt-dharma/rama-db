@@ -72,7 +72,7 @@ html.favorites-view {overflow-anchor:none}
 #favoriteToast {position:fixed;z-index:6;inset:auto 12px calc(12px + env(safe-area-inset-bottom)) auto;max-width:calc(100% - 24px);display:flex;align-items:center;gap:12px;padding:8px 14px;border:1px solid var(--line);border-radius:10px;background:var(--surface);color:var(--text);box-shadow:0 3px 16px #0003}
 #favoriteToast[hidden],#undoFavorite[hidden] {display:none}
 #undoFavorite {min-height:44px;color:var(--gold);font-weight:650}
-@media (max-width:850px), (max-height:500px) and (pointer:coarse) {
+@media (max-width:1023px), (max-height:500px) and (pointer:coarse) {
   #favoriteToast {bottom:calc(var(--bottom-height,58px) + 8px)}
 }
 #topicDrawer {margin:0 auto 0 0; width:min(90vw,430px); max-width:100%; height:100dvh; max-height:100dvh; border-radius:0 14px 14px 0; overscroll-behavior:contain; padding:12px 18px max(24px,env(safe-area-inset-bottom))}
@@ -80,14 +80,16 @@ body:has(#topicDrawer[open]) {overflow:hidden}
 .drawer-head {display:flex; justify-content:space-between; align-items:center}
 #drawerClose {width:44px; height:44px; font-size:26px}
 #drawerReset {min-height:44px; color:var(--gold)}
-@media (max-width:850px), (max-height:500px) and (pointer:coarse) {
+@media (max-width:1023px), (max-height:500px) and (pointer:coarse) {
   .workspace {grid-template-columns:minmax(0,1fr); gap:0}
 
   .bottom-bar {position:fixed; z-index:5; inset:auto 0 0; display:grid; grid-template-columns:repeat(4,1fr); gap:0; padding:2px 0 max(2px,env(safe-area-inset-bottom)); background:var(--surface); border-top:1px solid var(--line)}
-  .bottom-bar button,.bottom-bar #mobileCategories {display:flex; flex-direction:column; align-items:center; justify-content:center; gap:1px; width:100%; min-height:48px; border:0; border-radius:0; padding:2px; font-size:12px; font-weight:550; line-height:1.2; color:var(--text); background:transparent}
+  .bottom-bar button,.bottom-bar #mobileCategories {display:flex; flex-direction:column; align-items:center; justify-content:center; gap:1px; width:100%; min-height:44px; border:0; border-radius:0; padding:2px; font-size:12px; font-weight:550; line-height:1.2; color:var(--text); background:transparent}
   .bottom-bar span {font-size:21px; color:var(--gold)}
   body {padding-bottom:calc(66px + env(safe-area-inset-bottom))}
   html {scroll-padding-bottom:66px}
+}
+@media (max-width:850px), (max-height:500px) and (pointer:coarse) {
   #categories {display:block}
   #categories summary {font-size:18px}
   .cat,#peopleNav {font-size:17px; min-height:48px}
@@ -131,7 +133,7 @@ body:has(#topicDrawer[open]) {overflow:hidden}
 }
 .tabs,#layouts {flex-wrap:wrap; max-width:100%}
 .tabs button {max-width:100%;overflow-wrap:anywhere}
-@media (max-width:850px), (max-height:500px) and (pointer:coarse) {
+@media (max-width:1023px), (max-height:500px) and (pointer:coarse) {
   .bottom-bar {grid-template-columns:repeat(4,minmax(0,1fr))}
   .bottom-bar button {overflow-wrap:anywhere; min-width:0}
 }
@@ -139,7 +141,7 @@ body:has(#topicDrawer[open]) {overflow:hidden}
   .hero h1,.toolbar h2,.stat span {overflow-wrap:anywhere}
   .stat {flex-wrap:wrap}
 }
-@media (max-width:850px), (max-height:500px) and (pointer:coarse) {
+@media (max-width:1023px), (max-height:500px) and (pointer:coarse) {
   body {padding-bottom:calc(var(--bottom-height,58px) + 12px)}
   html {scroll-padding-bottom:calc(var(--bottom-height,58px) + 10px)}
 }
@@ -159,7 +161,6 @@ body:has(#topicDrawer[open]) {overflow:hidden}
 footer nav {flex-wrap:wrap;max-width:100%;overflow-wrap:anywhere}
 
 /* The document scrolls the results; the topic tree has one scrollport. */
-#topicStrip {display:none}
 #topicRail {position:sticky;top:calc(var(--header-height) + 8px);align-self:start;display:flex;flex-direction:column;max-height:calc(100dvh - var(--header-height) - 16px);min-height:0}
 #categoryPanel {min-height:0;overflow-y:auto;overscroll-behavior-y:contain;overflow-anchor:none}
 #topicDrawer[open] {display:flex;flex-direction:column;overflow:hidden}
@@ -175,10 +176,6 @@ footer nav {flex-wrap:wrap;max-width:100%;overflow-wrap:anywhere}
   .workspace {grid-template-columns:minmax(0,1fr);gap:0}
   #topicRail {position:static;border:0;padding:0}
   #topicRail .sidehead {display:none}
-  #topicStrip {display:flex;align-items:center;justify-content:space-between;gap:8px;background:var(--bg);border-bottom:1px solid var(--line);padding-inline:max(12px,env(safe-area-inset-left))}
-  #currentTopic {display:flex;align-items:center;gap:8px;max-width:100%;height:44px;color:var(--gold);font-weight:650}
-  #topicLabel {overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-  #heading,#search,#peopleTitle {scroll-margin-top:calc(var(--header-height) + 54px)}
 }
 
 .results[data-layout=grid] .video-record {align-self:start;align-items:start;content-visibility:visible}
@@ -262,10 +259,19 @@ a.stat:hover,a.stat:active {background:var(--hover)}
 .hero .quick {--shortcut-rows:2;flex-wrap:wrap;justify-content:flex-start}
 .quick [hidden] {display:none}
 @media(max-width:1023px) {.hero .quick {--shortcut-rows:3}}
-@supports ((backdrop-filter:blur(10px)) or (-webkit-backdrop-filter:blur(10px))) {
+@supports ((backdrop-filter:blur(5px)) or (-webkit-backdrop-filter:blur(5px))) {
   .bottom-bar {
-    background:rgb(17 27 30 / 77%);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);
+    background:rgb(17 27 30 / 48%);-webkit-backdrop-filter:blur(5px);backdrop-filter:blur(5px);
   }
-  body.light .bottom-bar {background:rgb(247 245 237 / 80%)}
+  body.light .bottom-bar {background:rgb(247 245 237 / 50%)}
 }
 .bottom-bar[data-keyboard] {visibility:hidden}
+
+.bottom-bar button {
+  text-shadow:0 1px 1px var(--bg),0 -1px 1px var(--bg),1px 0 1px var(--bg),-1px 0 1px var(--bg);
+}
+#homeQuotes {display:none}
+@media(max-width:1023px) {
+  #homeQuotes:not([hidden]) {display:flex;justify-content:center;padding:4px 12px 0}
+  #homeQuotes .quote-link {min-height:44px;color:var(--gold);text-align:center}
+}

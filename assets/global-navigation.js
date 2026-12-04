@@ -190,7 +190,7 @@ function showMotionDiagnostics(brand, input, setMode) {
     '<button type="button" data-copy>Копировать диагностику</button></div><output role="status"></output>';
   document.body.append(panel);
   const output=panel.querySelector('pre'), feedback=panel.querySelector('output');
-  const names=['.leaves-left','.leaves-lower','.crown-rays','.rama-title'];
+  const names=['.leaves-left','.leaves-lower','.crown-rays','.draw-pose','.rama-title'];
   const assets={}, errors=[...headerInitializationErrors];
   const css=document.querySelector('link[href*="masthead.css"]');
   const revision=url=>new URL(url).searchParams.get('v');
@@ -215,7 +215,7 @@ function showMotionDiagnostics(brand, input, setMode) {
       const el=brand.querySelector(name);
       if (!el) return [name,null];
       const style=getComputedStyle(el);
-      return [name,{transform:style.transform,opacity:style.opacity,animations:el.getAnimations().map(a=>({
+      return [name,{transform:style.transform,opacity:style.opacity,pose:name==='.draw-pose'?style.backgroundPosition:null,animations:el.getAnimations().map(a=>({
         name:a.animationName,state:a.playState,ms:Math.round(a.currentTime||0)}))}];
     }));
     const hovered=brand.matches(':hover'), state=input();
