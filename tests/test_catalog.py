@@ -796,7 +796,7 @@ class Catalog(unittest.TestCase):
         self.assertTrue({"v025-t000198","v001-t002763","v025-t000274"} <= science)
         by_id = {i["id"]: i for i in self.items}
         news = {i["id"] for i in self.items if i["type"] != "service" and not i["cats"]}
-        self.assertEqual(news, {"v106-t000788", "v108-t001537"})
+        self.assertEqual(news, {"v106-t000788", "v108-t001537", "v143-t000000", "v143-t015822"})
         for key in news:
             p.goto(self.url)
             p.locator("#search").fill(by_id[key]["title"])
