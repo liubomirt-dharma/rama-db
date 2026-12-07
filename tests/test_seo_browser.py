@@ -191,7 +191,7 @@ class SeoBrowser(unittest.TestCase):
         link.focus()
         p.keyboard.press("Enter")
         releases = p.locator(".release-list li:visible")
-        expect(releases).to_have_count(142)
+        expect(releases).to_have_count(143)
         p.locator("#indexYear").select_option("2025")
         expect(releases).to_have_count(59)
         p.locator("#indexOrder").select_option("old")
