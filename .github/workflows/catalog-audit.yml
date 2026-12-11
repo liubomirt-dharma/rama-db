@@ -1,0 +1,53 @@
+name: Catalog audit
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  integrity:
+    name: Catalog integrity
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Check catalog against the previous main revision
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          set -euo pipefail
+          # PR checkout is the proposed merge. Push compares the whole push.
+          if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch ]]; then
+            if [[ "$GITHUB_REF" == refs/heads/main ]]; then
+              BASE_SHA=$(git rev-parse HEAD^1)
+            else
+              BASE_SHA=$(git rev-parse origin/main)
+            fi
+          fi
+          git diff --stat "$BASE_SHA" HEAD
+          git show "$BASE_SHA:assets/catalog.js" > "$RUNNER_TEMP/baseline.js"
+          git show "$BASE_SHA:tests/test_seo_static.py" > "$RUNNER_TEMP/test_seo_static.py"
+
+          # Only the installation revision lacks a trusted validator.
+          if [[ "$BASE_SHA" == f1349cef2c0bb3cf7682a8102f3519a9f4f22e58 ]]; then
+            git show HEAD:scripts/check_integrity.py > "$RUNNER_TEMP/check_integrity.py"
+            echo "4293c64b555818e2115f37b9429ff96bfeae940c0858cc8abf41eb029e704677  $RUNNER_TEMP/check_integrity.py" | sha256sum --check
+          else
+            git show "$BASE_SHA:scripts/check_integrity.py" > "$RUNNER_TEMP/check_integrity.py"
+          fi
+          python3 -I "$RUNNER_TEMP/check_integrity.py" "$RUNNER_TEMP/baseline.js"
+
+      - name: Verify static files, sitemap, internal links and chapter targets
+        env:
+          RAMA_SEO_ROOT: ${{ github.workspace }}
+        run: python3 -I -m unittest discover -s "$RUNNER_TEMP" -p test_seo_static.py -v
