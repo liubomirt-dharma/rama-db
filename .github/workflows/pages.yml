@@ -35,6 +35,9 @@ jobs:
       - run: python -m unittest discover -s tests -p test_seo_static.py -v
         env:
           RAMA_SEO_ROOT: _site
+      - name: Check verified YouTube cover for FsnKyGN8mCM when available
+        if: hashFiles('_site/assets/video-covers/FsnKyGN8mCM.jpg') != ''
+        run: grep -Fq 'assets/video-covers/FsnKyGN8mCM.jpg' _site/video/FsnKyGN8mCM/index.html
       - uses: actions/upload-pages-artifact@v3
         with:
           path: _site
@@ -64,7 +67,7 @@ jobs:
           base="https://liubomirt-dharma.github.io/rama-db/"
           files=(assets/catalog.js assets/shelling-navigation.js assets/library.css assets/masthead.css assets/global-navigation.js assets/rama-archer.webp assets/rama-leaves-{backdrop,upper,lower}.webp assets/rama-rays.webp assets/rama-draw.webp assets/watch.css assets/watch.js assets/favorites.js assets/catalog-ui.js)
           if [ "${{ needs.build.outputs.source }}" = legacy ]; then
-            files+=(index.html videos/index.html topics/index.html video/-xAawaGkiNc/index.html video/Mu3WB5fEOSk/index.html video/cnt8iOXl4ak/index.html video/tNK9ydhNDGI/index.html)
+            files+=(index.html sitemap.xml videos/index.html topics/index.html video/-xAawaGkiNc/index.html video/Mu3WB5fEOSk/index.html video/cnt8iOXl4ak/index.html video/FsnKyGN8mCM/index.html topics/liberals-conservatives/index.html video/tNK9ydhNDGI/index.html)
           fi
           for file in "${files[@]}"; do
             # Branch-based Pages can finish publishing after the artifact build.
