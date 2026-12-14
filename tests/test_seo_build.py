@@ -45,6 +45,15 @@ class BuildUpdates(unittest.TestCase):
             data["videos"][0]["title"]="Новое название"
             rebuild()
             self.assertIn("Новое название",watch.read_text())
+            self.assertNotIn('"duration":', watch.read_text())
+            data["videos"][0]["descriptions"].append("Продолжительность выпуска: 03:50:47")
+            data["items"].append(dict(data["items"][0], id="chapter-2", seconds=12961))
+            rebuild()
+            self.assertIn('"duration":"PT13847S"', watch.read_text())
+            self.assertIn('"startOffset":12961,"endOffset":13847', watch.read_text())
+            data["videos"][0]["descriptions"][-1] = "Продолжительность выпуска: 03:36:01"
+            with self.assertRaisesRegex(ValueError, "duration"):
+                rebuild()
             data["items"].clear()
             data["videos"].clear()
             rebuild()

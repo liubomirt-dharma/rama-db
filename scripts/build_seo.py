@@ -106,6 +106,16 @@ def fragments(n):
     return quantity(n, "видеофрагмент", "видеофрагмента", "видеофрагментов")
 
 
+def verified_duration(descriptions):
+    """Only the dedicated, verified line in the public description supplies an end."""
+    for line in descriptions:
+        match = re.fullmatch(r"Продолжительность выпуска: (\d{2,}):([0-5]\d):([0-5]\d)", line)
+        if match:
+            hours, minutes, seconds = map(int, match.groups())
+            return hours * 3600 + minutes * 60 + seconds
+    return None
+
+
 def pubdate(value):
     if not value:
         return '<span class="date">Дата не указана</span>'
@@ -346,6 +356,11 @@ def build(out, fetch=False):
         video = {"@type": "VideoObject", "name": title, "description": desc, "inLanguage": "ru",
                  "url": BASE+path, "embedUrl": embed, "thumbnailUrl": BASE+image[0] if image!=COVER else f"https://i.ytimg.com/vi/{vid}/hqdefault.jpg",
                  "about": [cats[c]["name"] for c in topics]}
+        duration = verified_duration(descriptions)
+        if duration is not None:
+            if duration <= max((row["seconds"] for row in dated), default=0):
+                raise ValueError(f"Video duration must exceed the last timestamp: {vid}")
+            video["duration"] = f"PT{duration}S"
         date_text = v["date"]
         if date_text:
             video["uploadDate"] = date.fromisoformat(date_text).isoformat()
@@ -360,7 +375,8 @@ def build(out, fetch=False):
             heading = "Видеофрагменты выпуска" if dated else "Полное видео"
             body.append(f'<h2>{heading}</h2><ol class="chapter-list">')
         clips = []
-        for n,row in enumerate(items):
+        next_times = iter([row["seconds"] for row in dated[1:]] + [duration])
+        for row in items:
             name,sec = row["title"],row["seconds"]
             if sec is None:
                 body.append(f'<li id="{row["id"]}"><span>{escape(name)}</span> {favorite_slot(row)}</li>')
@@ -369,8 +385,9 @@ def build(out, fetch=False):
             body.append(f'<li id="{row["id"]}" data-seconds="{sec}"><a class="time-link" href="{PATH+moment}">{timestamp(sec)}</a> '
                         f'<a class="chapter-name" href="{PATH+moment}">{escape(name)}</a><a class="youtube-time" href="{yt}&amp;t={sec}s">YouTube</a> '
                         f'{favorite_slot(row)}</li>')
-            if n+1 < len(dated) and row["type"]!="service" and dated[n+1]["seconds"]>sec:
-                clips.append({"@type":"Clip","name":name,"startOffset":sec,"endOffset":dated[n+1]["seconds"],"url":BASE+moment})
+            end = next(next_times)
+            if end is not None and row["type"] != "service" and end > sec:
+                clips.append({"@type":"Clip","name":name,"startOffset":sec,"endOffset":end,"url":BASE+moment})
         if clips:
             video["hasPart"] = clips
         if items:
