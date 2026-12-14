@@ -217,6 +217,19 @@ class StaticSeo(unittest.TestCase):
             self.assertEqual(doc.chapters,{t:i["id"] for t,i in source.items()})
             times=sorted(source)
             expected=[(t,end) for t,end in zip(times,times[1:]) if source[t]["type"]!="service"]
+            lengths = [line.strip().removeprefix("Продолжительность выпуска: ")
+                       for line in v["descriptions"] if line.strip().startswith("Продолжительность выпуска: ")]
+            if lengths:
+                self.assertEqual(len(lengths), 1)
+                self.assertRegex(lengths[0], r"^\d{2,}:[0-5]\d:[0-5]\d$")
+                hours, minutes, seconds = map(int, lengths[0].split(":"))
+                duration = (hours * 60 + minutes) * 60 + seconds
+                self.assertEqual(obj["duration"], f"PT{duration}S")
+                self.assertGreater(duration, max(times, default=0))
+                if times and source[times[-1]]["type"] != "service":
+                    expected.append((times[-1], duration))
+            else:
+                self.assertNotIn("duration", obj)
             clips=obj.get("hasPart",[])
             self.assertEqual([(c["startOffset"],c["endOffset"]) for c in clips],expected)
             for clip in clips:
