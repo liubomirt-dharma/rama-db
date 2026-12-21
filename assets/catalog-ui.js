@@ -4,8 +4,12 @@ const safe=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'
 const norm=v=>String(v??'').toLowerCase().replace(/ё/g,'е').normalize('NFKC');
 const searchAliases = new Map(db.people.flatMap(p=>(p.aliases || []).map(alias=>[norm(alias),norm(p.name)])));
 function searchText(q) {
-  let value=norm(q);
-  for (const [alias,name] of searchAliases) value=value.replaceAll(alias,name);
+  let value=norm(q).trim();
+  if (searchAliases.has(value)) return searchAliases.get(value);
+  // A short name can be part of another person's full name (Чайтанья Чандра Чаран).
+  for (const [alias,name] of searchAliases) {
+    if (!name.includes(alias)) value=value.replaceAll(alias,name);
+  }
   return value;
 }
 const tokens=q=>searchText(q).match(/"[^"]+"|[\p{L}\p{N}]+/gu)?.map(s=>s.replace(/"/g,''))||[];
