@@ -294,9 +294,14 @@ class SeoBrowser(unittest.TestCase):
         from header_consistency import compare
         for theme in ("dark","light"):
             p=self.new_page()
-            p.add_init_script(f"localStorage.setItem('rama-theme','{theme}')")
-            p.add_init_script("localStorage.setItem('rama-favorites',JSON.stringify(['video:Mu3WB5fEOSk']))")
+            # Seed the library origin once. Init scripts also run in the blocked YouTube iframe.
+            p.goto(self.base)
+            p.evaluate("""theme => {
+                localStorage.setItem('rama-theme', theme);
+                localStorage.setItem('rama-favorites', JSON.stringify(['video:Mu3WB5fEOSk']));
+            }""", theme)
             compare(p,self.base)
+            self.assertEqual(p.locator("html").evaluate("e => e.classList.contains('light')"), theme == "light")
             expect(p.locator("#savedCount")).to_have_text("(1)")
             p.close()
 
