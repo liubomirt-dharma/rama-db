@@ -13,6 +13,7 @@ class DrawArtwork(unittest.TestCase):
             width, cell_height = atlas.width, atlas.width*source.height//source.width
             self.assertEqual(atlas.height, 25*cell_height)
             rest = source.convert("RGBA").resize((width,cell_height), Image.Resampling.LANCZOS)
+            rest = Image.alpha_composite(Image.new("RGBA",rest.size,"#003145"),rest)
             ends = []
             for i in range(25):
                 with self.subTest(pose=i):
@@ -20,15 +21,15 @@ class DrawArtwork(unittest.TestCase):
                     if i == 0:
                         self.assertIsNone(layer.getchannel("A").getbbox())
                     pose = Image.alpha_composite(rest,layer).convert("RGB")
-                    nose = max(x for y in range(86,95) for x in range(248,285)
+                    nose = max(x for y in range(84,88) for x in range(248,285)
                                if self.is_gold(pose.getpixel((x,y))))
                     ends.append(nose)
-                    # Both the turquoise drawing hand and the ochre nock must
+                    # Both the shaded drawing fingers and the ochre nock must
                     # occupy a small neighbourhood of their common moving joint.
-                    x = round((249-i)/2)
-                    y = round((168-1.7*i/24)/2)
-                    joint = [pose.getpixel((u,v)) for u in range(x-3,x+4) for v in range(y-3,y+4)]
-                    self.assertGreater(sum(g>r+10 and g>b for r,g,b in joint),20)
+                    x = round((245-i)/2)
+                    y = round((175-1.6*i/24)/2)
+                    joint = [pose.getpixel((u,v)) for u in range(x-8,x+3) for v in range(y-3,y+5)]
+                    self.assertGreater(sum(g>=r-18 and g>b and g>42 for r,g,b in joint),20)
                     self.assertTrue(any(r>g+10 and r>b+40 for r,g,b in joint))
                     self.assertLessEqual(abs(nose-ends[0]+i/2),2)
             self.assertGreaterEqual(ends[0]-ends[-1],11)
@@ -37,4 +38,4 @@ class DrawArtwork(unittest.TestCase):
     @staticmethod
     def is_gold(pixel):
         red, green, blue = pixel
-        return red>190 and green>115 and blue<105
+        return red>55 and green>62 and red>blue+4

@@ -19,11 +19,11 @@ from playwright.sync_api import sync_playwright
 SITE = "https://liubomirt-dharma.github.io/rama-db/"
 # Regions follow painted details on the 584 × 390 original. The string crosses
 # the lower cheek and the necklace, so use the eyes and pendant away from its path.
-MOVING = {"upper": (.01,.09,.20,.36), "lower": (.54,.82,.73,.99), "rays": (.32,.10,.54,.20),
-          "hand": (.32,.405,.42,.48), "elbow": (.108,.374,.23,.47),
+MOVING = {"upper": (.01,.09,.20,.36), "lower": (.54,.82,.73,.99), "rays": (.26,.046,.494,.185),
+          "hand": (.32,.405,.42,.48), "elbow": (.119,.476,.216,.56),
           "string": (.55,.25,.70,.35), "arrow": (.91,.435,.969,.51)}
-STILL = {"face": (.44,.275,.50,.355), "right_hand": (.813,.49,.857,.544),
-         "clothing": (.36,.64,.47,.75), "jewelry": (.346,.526,.420,.605),
+STILL = {"face": (.39,.284,.455,.355), "right_hand": (.813,.503,.857,.548),
+         "clothing": (.335,.665,.41,.75), "jewelry": (.389,.568,.416,.601),
          "bow": (.801,.204,.868,.351)}
 
 def rectangle(box, area):

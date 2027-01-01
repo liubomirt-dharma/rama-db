@@ -25,15 +25,19 @@ header:has(.rama-brand) {
 }
 .rama-art {
   position:relative;overflow:hidden;display:block;height:var(--art-height);aspect-ratio:584 / 390;
-  background:url("rama-archer.webp?v=bb5e6bd58722") left center / contain no-repeat;
-  mask-image:linear-gradient(90deg,transparent,#000 3%,#000 92%,transparent);
+  background:url("rama-archer.webp?v=c4d0b457e682") left center / contain no-repeat;
+  mask-image:linear-gradient(90deg,transparent,#000 3%,#000 97%,transparent);
 }
 .rama-title {
-  color:#ffcb55;text-align:center;text-transform:uppercase;
+  color:#fff0cc;text-align:center;text-transform:uppercase;
   font:750 var(--title-size)/1.08 system-ui,sans-serif;letter-spacing:.045em;
 }
 .rama-title span,.rama-title strong {display:block}
-.rama-title strong {font-size:2.12em;line-height:1.04;letter-spacing:.025em;color:#ffc03c}
+.rama-title strong {font:700 2.24em/.99 Georgia,serif;letter-spacing:.025em;color:#ffca56;text-shadow:0 1px 2px #001a24}
+.rama-title::after {
+  content:"";display:block;width:93%;height:.65em;margin:.05em auto 0;
+  background:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20240%2019%22%20preserveAspectRatio%3D%22none%22%3E%3Cdefs%3E%3ClinearGradient%20id%3D%22b%22%3E%3Cstop%20stop-color%3D%22%231164bc%22%2F%3E%3Cstop%20offset%3D%22.38%22%20stop-color%3D%22%2342a4ff%22%2F%3E%3Cstop%20offset%3D%22.64%22%20stop-color%3D%22%230a5ed3%22%2F%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%234aafff%22%2F%3E%3C%2FlinearGradient%3E%3ClinearGradient%20id%3D%22y%22%3E%3Cstop%20stop-color%3D%22%23efaa18%22%2F%3E%3Cstop%20offset%3D%22.38%22%20stop-color%3D%22%23ffdf56%22%2F%3E%3Cstop%20offset%3D%22.64%22%20stop-color%3D%22%23ffbe00%22%2F%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%23ffe67a%22%2F%3E%3C%2FlinearGradient%3E%3C%2Fdefs%3E%3Cpath%20d%3D%22M0%2011Q54%20-4%20122%205T240%201L234%208Q183%2020%20122%2011T6%2016Z%22%20fill%3D%22url(%23b)%22%2F%3E%3Cpath%20d%3D%22M6%2015Q54%202%20122%2010T234%207L240%2011Q182%2024%20122%2016T0%2019Z%22%20fill%3D%22url(%23y)%22%2F%3E%3C%2Fsvg%3E") center / 100% 100% no-repeat;
+}
 .headerinner nav {
   display:flex;align-items:center;justify-content:flex-end;flex-wrap:nowrap;
   gap:clamp(2px,.48vw,10px);color:#f2eee4;
@@ -68,13 +72,13 @@ header:has(.rama-brand) {
 #globalMenuPanel :focus-visible {outline-color:var(--gold)}
 .headerinner .compact-only,#globalMenuPanel .compact-only {display:none}
 @media(max-width:1023px) {
-  header:has(.rama-brand) {--art-height:clamp(56px,11vw,72px);--title-size:clamp(12px,2.55vw,16px)}
+  header:has(.rama-brand) {--art-height:clamp(56px,11vw,72px);--title-size:clamp(11px,2.4vw,14px)}
   .headerinner {
     display:grid;grid-template-columns:minmax(0,1fr);gap:0;padding-inline:0;
   }
   .rama-brand {justify-self:start;margin-right:calc(78px + env(safe-area-inset-right));gap:clamp(4px,1.6vw,12px)}
   .rama-art {
-    mask-image:linear-gradient(90deg,transparent,#000 3%,#000 92%,transparent),
+    mask-image:linear-gradient(90deg,transparent,#000 3%,#000 97%,transparent),
                linear-gradient(180deg,#000 84%,transparent);
     mask-composite:intersect;
   }
@@ -138,15 +142,15 @@ header:has(.rama-brand) {
   .header-secondary .quote-link {max-width:17em}
   .header-secondary .nav-item {white-space:normal}
 }
-/* All four transparent plates share the original drawing's coordinate system. */
+/* The solar disc, foliage and draw share a 584 × 390 view box. */
 .rama-art::before,.rama-art i {
   position:absolute;inset:0;pointer-events:none;background: left center / contain no-repeat;
 }
 @media (prefers-reduced-motion:no-preference) {
-  .rama-art::before {content:"";background-image:url("rama-leaves-backdrop.webp?v=fb31e4be6702")}
+  .rama-art::before {content:"";background-image:url("rama-leaves-backdrop.webp?v=c70e7b053ed4")}
   .rama-art .leaves-left {background-image:url("rama-leaves-upper.webp?v=aba3d0abbf6e");transform-origin:0% 47%;will-change:transform}
   .rama-art .leaves-lower {background-image:url("rama-leaves-lower.webp?v=172bc2fe326f");transform-origin:51% 100%;will-change:transform}
-  .rama-art .crown-rays {background-image:url("rama-rays.webp?v=fef8f343f979");opacity:0;will-change:opacity}
+  .rama-art .crown-rays {background-image:url("rama-rays.webp?v=c2c1777dc8ff");opacity:0;will-change:opacity}
 }
 @media (prefers-reduced-motion:reduce) {.rama-art i {display:none}}
 @media(min-width:1400px) {
@@ -170,7 +174,7 @@ header:has(.rama-brand) {
 /* Each cell contains only the retouched pixels for one connected pose.
    Adjacent poses differ by less than half a screen pixel at the largest masthead size. */
 .rama-brand[data-cycle] .draw-pose {
-  background-image:url("rama-draw.webp?v=582a346a1108");
+  background-image:url("rama-draw.webp?v=b0a566294fab");
   background-size:100% 2500%;
   background-position:center calc(round(nearest, var(--rama-draw) * var(--rama-amplitude) * 24, 1) * 100% / 24);
 }
@@ -185,7 +189,7 @@ header:has(.rama-brand) {
 @keyframes rama-light {0%,100% {opacity:0} 40% {opacity:var(--rama-amplitude)}}
 @keyframes rama-lettering {
   0%,100% {transform:translateY(0)}
-  39% {transform:translateY(calc(-5.8px * var(--rama-amplitude)))}
+  39% {transform:translateY(calc(-4.5px * var(--rama-amplitude)))}
 }
 @media (prefers-reduced-motion:no-preference) {
   .rama-brand[data-cycle] {transition:--rama-amplitude 760ms ease-out}
