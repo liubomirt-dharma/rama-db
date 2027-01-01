@@ -54,19 +54,33 @@ def sync_sections(book, data):
     for sid, name, order, total, active, members, category in sorted(rows, key=lambda r: r[2]):
         section = {"id": sid, "name": name}
         if category:
-            if category not in categories or categories[category]["parent"]:
+            if category not in categories:
                 raise ValueError(f"Invalid standalone category: {category}")
             section["category"] = category
         sections.append(section)
     ids = {s["id"] for s in sections}
-    for cid, sid, *_ in list(book["Категории"].values)[1:]:
+    rows = iter(book["Категории"].values)
+    headers = next(rows)
+    parent_col = headers.index("parent_category_id") if "parent_category_id" in headers else None
+    for row in rows:
+        cid, sid = row[:2]
         if sid not in ids:
             raise ValueError(f"Unknown section for {cid}")
         categories[cid]["section"] = sid
+        if parent_col is not None:
+            categories[cid]["parent"] = row[parent_col] or ""
+    for cid, category in categories.items():
+        parent = category["parent"]
+        seen = {cid}
+        while parent:
+            if parent in seen or parent not in categories or categories[parent]["section"] != category["section"]:
+                raise ValueError(f"Invalid parent for {cid}: {parent}")
+            seen.add(parent)
+            parent = categories[parent]["parent"]
     for section in sections:
         if "category" in section:
             members = [c["id"] for c in categories.values() if c["section"] == section["id"]]
-            if members != [section["category"]]:
+            if members != [section["category"]] or categories[section["category"]]["parent"]:
                 raise ValueError(f"Standalone section must have exactly its declared category: {section['id']}")
     data["sections"] = sections
 

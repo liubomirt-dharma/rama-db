@@ -729,7 +729,7 @@ class Catalog(unittest.TestCase):
 
     def test_inventory(self):
         self.assertEqual(hashlib.sha256(self.payload.encode()).hexdigest(),
-                         "788c4a74de60ceadb5897e0e2579fcabe45ef1509c9d3faf3c0139e9a79c0480")
+                         "a3cfdfe97317f74ad08bc13c54a219f57fb2a85c070ad2641e8b2aa284673200")
         d = self.db
         for key in ("sections", "categories", "videos", "items"):
             self.assertEqual(len(d[key]), len({row["id"] for row in d[key]}))
@@ -745,6 +745,21 @@ class Catalog(unittest.TestCase):
             self.assertTrue(set(i["cats"]) <= cats)
             self.assertEqual(len(i["cats"]), len(set(i["cats"])))
             self.assertTrue(i["seconds"] is None or isinstance(i["seconds"], int) and i["seconds"] >= 0)
+
+    def test_child_marriage_under_prabhupada(self):
+        topic = next(c for c in self.db["categories"] if c["id"] == "child-marriage")
+        self.assertEqual((topic["section"], topic["parent"]), ("prabhupada", ""))
+        p = self.page
+        p.goto(self.url + "#cat=child-marriage")
+        button = '#categories [data-cat="child-marriage"]'
+        expect(p.locator(button)).to_have_count(1)
+        expect(p.locator('#categories [data-branch="section:prabhupada"] > [data-cat="child-marriage"]')).to_have_count(1)
+        expect(p.locator("#topicPath a")).to_have_text(["Шрила Прабхупада"])
+        expect(p.locator("#topicPath a")).to_have_attribute("href", "#section=prabhupada")
+        expect(p.locator('#topicPath [aria-current="page"]')).to_have_text("Детские браки")
+        self.assertEqual(self.count(), 10)
+        p.locator("#videos").click()
+        self.assertEqual(self.count(), 3)
 
     def test_2027_annual_review(self):
         vid = "ZlRQdeBzxp8"

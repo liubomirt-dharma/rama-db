@@ -76,6 +76,7 @@ jobs:
           base="https://liubomirt-dharma.github.io/rama-db/"
           files=(assets/catalog.js assets/shelling-navigation.js assets/library.css assets/masthead.css assets/global-navigation.js assets/rama-archer.webp assets/rama-leaves-{backdrop,upper,lower}.webp assets/rama-rays.webp assets/rama-draw.webp assets/watch.css assets/watch.js assets/favorites.js assets/catalog-ui.js)
           if [ "${{ needs.build.outputs.source }}" = legacy ]; then
+            files+=(sections/prabhupada/index.html sections/varna/index.html topics/child-marriage/index.html topics/grihastha/index.html)
             files+=(index.html sitemap.xml video/ZlRQdeBzxp8/index.html topics/about-library/index.html video/S_AK0r4gpNo/index.html topics/shelling/index.html video/epoVj8_R2Nc/index.html topics/child-marriage/index.html topics/grihastha/index.html videos/index.html topics/index.html video/-xAawaGkiNc/index.html video/Mu3WB5fEOSk/index.html video/cnt8iOXl4ak/index.html video/FsnKyGN8mCM/index.html topics/liberals-conservatives/index.html video/tNK9ydhNDGI/index.html)
           fi
           for file in "${files[@]}"; do
