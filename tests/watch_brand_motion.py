@@ -21,7 +21,7 @@ SITE = "https://liubomirt-dharma.github.io/rama-db/"
 # the lower cheek and the necklace, so use the eyes and pendant away from its path.
 MOVING = {"upper": (.01,.09,.20,.36), "lower": (.54,.82,.73,.99), "rays": (.26,.046,.494,.185),
           "hand": (.32,.405,.42,.48), "elbow": (.119,.476,.216,.56),
-          "string": (.55,.25,.70,.35), "arrow": (.91,.435,.969,.51)}
+          "string": (.55,.25,.70,.35), "arrow": (.849,.407,.969,.477)}
 STILL = {"face": (.39,.284,.455,.355), "right_hand": (.813,.503,.857,.548),
          "clothing": (.335,.665,.41,.75), "jewelry": (.389,.568,.416,.601),
          "bow": (.801,.204,.868,.351)}

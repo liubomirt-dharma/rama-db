@@ -61,7 +61,8 @@ for (let frame=1;frame<=steps;frame++) {
     const line=stringX(y), delta=(y<175 ? (y-43)/132 : (355-y)/159);
     const side=x-(line-pull*delta);
     const wire=strand(y) && Math.abs(side)<4;
-    const head=x>487&&x<565&&Math.abs(y-shaftY(x))<14;
+    // Keep the motion mask outside the knuckles, including the sampling fringe.
+    const head=x>=496&&x<565&&Math.abs(y-shaftY(x))<13&&(x>=508||y<176);
     const shaft=x>=246-pull&&x<286&&Math.abs(y-shaftY(x))<2.5;
     if(!arm && !wire && !head && !shaft && !(strand(y)&&Math.abs(x-line)<4)) continue;
     for(let k=0;k<3;k++){
@@ -71,7 +72,7 @@ for (let frame=1;frame<=steps;frame++) {
         c=mix(c,[255,192,72][k],ink);
       }
       if(shaft) c=mix(c,sample(original,320,shaftY(320)+y-shaftY(x),k),1-smooth(1.6,2.45,Math.abs(y-shaftY(x))));
-      if(head && x+pull>=513 && (x>506||Math.abs(y-shaftY(x))<10)) c=x+pull<565?original[index(x+pull,y)+k]:sky[k];
+      if(head && x+pull>=519) c=x+pull<565?original[index(x+pull,y)+k]:sky[k];
       const q=frame*cell+p;
       if((strand(y)&&Math.abs(x-line)<4)||head) atlas[q+3]=255;
       atlas[q+k]=Math.round(mix(original[p+k],c,smooth(0,.14,t)));
