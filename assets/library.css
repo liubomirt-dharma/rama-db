@@ -275,3 +275,20 @@ a.stat:hover,a.stat:active {background:var(--hover)}
   #homeQuotes:not([hidden]) {display:flex;justify-content:center;padding:4px 12px 0}
   #homeQuotes .quote-link {min-height:44px;color:var(--gold);text-align:center}
 }
+
+/* Keep the illustration in its own half. The palm is purely decorative. */
+.hero .feature {
+  background:radial-gradient(ellipse at 0 0,#1c494766,transparent 65%),var(--hero-bg);
+  box-shadow:inset 0 0 0 1px #dba9514a;
+}
+.hero .hero-copy {position:relative;isolation:isolate}
+.hero-copy::before {
+  content:"";position:absolute;pointer-events:none;z-index:-1;inset:0 0 auto auto;
+  width:min(34%,235px);aspect-ratio:220/185;opacity:.15;
+  background:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20220%20185%22%3E%3Cg%20fill%3D%22%2377ccaf%22%3E%3Cpath%20d%3D%22M230%20-5Q143%209%2074%20126Q144%2022%20230%200M204%204Q159%2014%20151%20134Q161%2063%20204%204M182%2016Q136%2043%20130%20150Q145%2077%20182%2016M166%2027Q119%2054%20108%20152Q119%20112%20166%2027M143%2048Q109%2066%2089%20150Q122%2072%20143%2048M127%2063Q82%20109%2066%20161Q105%20110%20127%2063M105%2088Q85%2099%2047%20149Q82%20130%20105%2088M202%204Q164%20-8%2075%204Q146%206%20202%204M181%2016Q146%205%2039%2033Q125%2024%20181%2016M164%2030Q120%2020%2018%2060Q111%2040%20164%2030M142%2047Q81%2047%208%2093Q43%2076%20142%2047M122%2066Q78%2069%2013%20121Q83%2087%20122%2066M97%2093Q61%20101%2031%20138Q68%20119%2097%2093M218%200Q191%2035%20185%20104Q201%2041%20218%200%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E") top right / contain no-repeat;
+}
+.hero h1::after {
+  content:"";display:block;margin-top:.25em;width:1.65em;height:2px;
+  background:linear-gradient(90deg,#eeb94f,transparent);
+}
+@media(max-width:700px){.hero-copy::before{opacity:.10}}
